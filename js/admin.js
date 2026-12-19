@@ -434,8 +434,8 @@ function orderHtml(o) {
     </div>
     <ul class="oitems">${items}</ul>
     <div class="osum">
-      ${Number(o.subtotal) ? `<p><span>المجموع</span><b>${money(o.subtotal)}</b></p><p class="ooff"><span>خصم الموقع 30%</span><b>− ${money(o.discount)}</b></p>` : ''}
-      <p class="otot"><span>الإجمالي بعد الخصم</span><b>${Number(o.subtotal) ? money(o.total) : 'هيتحدد'}</b></p>
+      ${Number(o.discount) > 0 ? `<p><span>المجموع</span><b>${money(o.subtotal)}</b></p><p class="ooff"><span>خصم الموقع (30% من المكسب)</span><b>− ${money(o.discount)}</b></p>` : ''}
+      <p class="otot"><span>${Number(o.discount) > 0 ? 'الإجمالي بعد الخصم' : 'الإجمالي'}</span><b>${Number(o.subtotal) ? money(o.total) : 'هيتحدد'}</b></p>
       ${o.unpriced ? `<p class="ohint">${o.unpriced === 1 ? 'منتج واحد' : num(o.unpriced) + ' منتجات'} من غير سعر، مش محسوب في الإجمالي.</p>` : ''}
       <p class="ohint">${num(o.pieces)} قطعة · التوصيل مش محسوب</p>
     </div>
