@@ -53,6 +53,7 @@ async function checkSession() {
   loadKeyStatus();
   loadRules();
   await loadAll();
+  loadCosts();
   if (location.hash === '#key') openKeyCard();
   if (location.hash === '#rules') openKeyCard('rForm');
 }
@@ -139,6 +140,8 @@ function openEditor(p) {
   $('#pName').value = p ? p.name : '';
   $('#pCategory').value = p ? (p.category_id || '') : ($('#pCat').value !== 'all' && $('#pCat').value !== 'none' ? $('#pCat').value : '');
   $('#pPrice').value = p && p.price != null ? p.price : '';
+  $('#pCost').value = p && COSTS[p.id] != null ? COSTS[p.id] : '';
+  costHint();
   $('#pOffer').value = p && p.offer_price != null ? p.offer_price : '';
   $('#pOfferUntil').value = p && p.offer_until ? p.offer_until : '';
   $('#pDesc').value = p ? (p.description || '') : '';
@@ -186,6 +189,40 @@ async function onPickPhoto(e) {
   try { newPhoto = await shrink(f); removePhoto = false; setPhotoPreview(URL.createObjectURL(newPhoto)); }
   catch (err) { toast(err.message); }
 }
+/* سعر الشراء: بيتحفظ في جدول لوحده محدش يقراه غير الأدمن */
+let COSTS = {};
+async function loadCosts() {
+  const r = await db.from('product_costs').select('product_id,cost');
+  if (r.error) return;
+  COSTS = {}; r.data.forEach(x => { COSTS[x.product_id] = Number(x.cost); });
+  const c = await db.rpc('cost_coverage');
+  const el = $('#pCostInfo');
+  if (el && c.data) el.textContent = c.data.missing ? `${Number(c.data.missing).toLocaleString('ar-EG')} منتج عليه سعر ومن غير سعر شراء، فمفيش عليه خصم موقع لحد ما تكتب سعر الشراء.` : 'كل المنتجات اللي عليها سعر ليها سعر شراء، فخصم الموقع بيتحسب عليها.';
+}
+function unitNow() {
+  const price = Number($('#pPrice').value), offer = $('#pOffer').value.trim();
+  return offer !== '' && Number(offer) < price ? Number(offer) : price;
+}
+function costHint() {
+  const cost = $('#pCost').value.trim(), unit = unitNow();
+  const el = $('#pCostHint');
+  if (cost === '' || !$('#pPrice').value.trim()) { el.textContent = 'من غير سعر الشراء، مفيش خصم موقع على المنتج ده.'; return; }
+  const d = Math.floor(0.3 * Math.max(unit - Number(cost), 0));
+  el.textContent = `خصم الموقع (30% من المكسب): ${d.toLocaleString('ar-EG')} ج.م، والزبون يدفع ${(unit - d).toLocaleString('ar-EG')} ج.م.`;
+}
+async function saveCost(id) {
+  const raw = $('#pCost').value.trim();
+  if (raw === '') {
+    if (COSTS[id] == null) return;
+    const r = await db.from('product_costs').delete().eq('product_id', id); if (r.error) throw r.error;
+    delete COSTS[id]; return;
+  }
+  const cost = Number(raw); if (!(cost >= 0)) return;
+  if (COSTS[id] === cost) return;
+  const r = await db.from('product_costs').upsert({ product_id: id, cost, source: 'لوحة التحكم', updated_at: new Date().toISOString() });
+  if (r.error) throw r.error;
+  COSTS[id] = cost;
+}
 async function onSaveProduct(e) {
   e.preventDefault();
   const name = $('#pName').value.trim(); if (!name) return;
@@ -214,6 +251,7 @@ async function onSaveProduct(e) {
       const r = await db.from('products').insert({ ...row, sort: maxSort + 1 }).select().single();
       if (r.error) throw r.error; saved = r.data;
     }
+    await saveCost(saved.id);
     const oldPath = saved.image_path;
     if (newPhoto) {
       const path = `p${saved.id}-${Date.now()}.jpg`;
@@ -436,7 +474,7 @@ function orderHtml(o) {
     <div class="osum">
       ${Number(o.discount) > 0 ? `<p><span>المجموع</span><b>${money(o.subtotal)}</b></p><p class="ooff"><span>خصم الموقع (30% من المكسب)</span><b>− ${money(o.discount)}</b></p>` : ''}
       <p class="otot"><span>${Number(o.discount) > 0 ? 'الإجمالي بعد الخصم' : 'الإجمالي'}</span><b>${Number(o.subtotal) ? money(o.total) : 'هيتحدد'}</b></p>
-      ${Number(o.subtotal) && !(Number(o.discount) > 0) ? '<p class="ohint">خصم الموقع (30% من المكسب) مش محسوب هنا، بتحسبه وإنت بتأكد مع الزبون.</p>' : ''}
+      ${Number(o.subtotal) && !(Number(o.discount) > 0) ? '<p class="ohint">مفيش خصم موقع على الطلب ده: المنتجات ملهاش سعر شراء متسجل، أو مفيهاش مكسب.</p>' : ''}
       ${o.unpriced ? `<p class="ohint">${o.unpriced === 1 ? 'منتج واحد' : num(o.unpriced) + ' منتجات'} من غير سعر، مش محسوب في الإجمالي.</p>` : ''}
       <p class="ohint">${num(o.pieces)} قطعة · التوصيل مش محسوب</p>
     </div>
@@ -533,6 +571,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#pFile').addEventListener('change', onPickPhoto);
   $('#pExtraFile').addEventListener('change', onPickExtras);
   $('#pExtraList').addEventListener('click', (e) => { const b = e.target.closest('[data-xdel]'); if (!b) return; extras.splice(Number(b.dataset.xdel), 1); renderExtras(); });
+  ['#pCost', '#pPrice', '#pOffer'].forEach(sel => $(sel).addEventListener('input', costHint));
   $('#pOffer').addEventListener('input', () => { if ($('#pOffer').value.trim() && !$('#pOfferUntil').value) $('#pOfferUntil').value = nextFriday(); });
   $('#pRemovePhoto').addEventListener('click', () => { newPhoto = null; removePhoto = true; setPhotoPreview(''); });
   $('#pForm').addEventListener('submit', onSaveProduct);

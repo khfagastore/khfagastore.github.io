@@ -129,6 +129,7 @@
       <button class="btn primary" id="addProduct">+ منتج جديد</button>
     </div>
     <p class="muted" id="pCount"></p>
+    <p class="muted" id="pCostInfo"></p>
     <div id="pList" class="plist"></div>
     <div class="center"><button class="btn ghost" id="pMore" hidden>اعرض أكتر</button></div>
   </section>
@@ -190,6 +191,8 @@
     <label>اسم المنتج<input id="pName" required maxlength="200"></label>
     <label>القسم<select id="pCategory"></select></label>
     <label>السعر بالجنيه<input id="pPrice" type="number" min="0" step="0.5" inputmode="decimal" dir="ltr"></label>
+    <label>سعر الشراء (ليك إنت بس)<input id="pCost" type="number" min="0" step="0.01" inputmode="decimal" dir="ltr" placeholder="مش بيظهر للزباين"></label>
+    <p class="muted" id="pCostHint"></p>
     <div class="offer-box">
       <h3>🔥 عرض (اختياري)</h3>
       <div class="row">
@@ -230,6 +233,6 @@
 
 <script src="js/vendor/supabase.js"></script>
 <script src="js/config.js?v=7"></script>
-<script src="js/admin.js?v=13"></script>
+<script src="js/admin.js?v=14"></script>
 </body>
 </html>

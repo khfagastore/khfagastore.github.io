@@ -83,7 +83,7 @@ function renderCart() {
   sum.innerHTML = `<div class="cs-row"><span>عدد القطع</span><b>${cartCount()}</b></div>
     <div class="cs-row cs-total"><span>الإجمالي</span><b>${total ? money(total) : '—'}</b></div>
     ${unpriced ? `<p class="cs-hint">${unpriced === 1 ? 'منتج واحد من غير سعر، وهنقولك سعره' : unpriced + ' منتجات من غير سعر، وهنقولك أسعارهم'} على واتساب.</p>` : ''}
-    <p class="cs-hint">الإجمالي قبل خصم الموقع ومن غير التوصيل. الخصم بيتحسب لما نأكد معاك الطلب على واتساب.</p>`;
+    <p class="cs-hint">الإجمالي قبل خصم الموقع ومن غير التوصيل. خصم الموقع بيتحسب على كل منتج وبيظهر في رسالة الطلب على واتساب.</p>`;
 }
 function openCart() {
   renderCart();
@@ -108,11 +108,11 @@ async function sendOrder(e) {
   /* نفتح صفحة واتساب فورًا (عشان الموبايل ميقفلهاش)، ونسجّل الطلب في لوحة التحكم في نفس الوقت */
   const w = window.open('', '_blank');
   btn.disabled = true;
-  let orderNo = null;
+  let orderNo = null, quote = null;
   try {
-    const call = db.rpc('place_order', { p_items: lines.map(({ id, qty }) => ({ id: Number(id), qty })), p_name: name, p_phone: phone, p_address: addr, p_note: note || null, p_visitor: visitorId() });
+    const call = db.rpc('place_order2', { p_items: lines.map(({ id, qty }) => ({ id: Number(id), qty })), p_name: name, p_phone: phone, p_address: addr, p_note: note || null, p_visitor: visitorId() });
     const res = await Promise.race([call, new Promise(r => setTimeout(() => r({ timeout: true }), 5000))]);
-    if (res && !res.error && res.data) orderNo = res.data;
+    if (res && !res.error && res.data && res.data.id) { orderNo = res.data.id; quote = res.data; }
   } catch (err) {}
   btn.disabled = false;
   let total = 0;
@@ -122,8 +122,10 @@ async function sendOrder(e) {
     return `${i + 1}. ${p.name} × ${qty}${priced ? ` = ${money(unitPrice(p) * qty)}${onOffer(p) ? ' (عرض)' : ''}` : ' (اسأل على السعر)'}`;
   });
   const msg = [`طلب جديد من موقع ${shopName()}`, ...(orderNo ? [`رقم الطلب: #${orderNo}`] : []), '', ...items, '',
-    (total ? `الإجمالي: ${money(total)} (قبل خصم الموقع ومن غير التوصيل)` : 'الإجمالي: هيتحدد (من غير التوصيل)'),
-    'طلب من الموقع: عليه خصم الموقع، بيتحسب عند تأكيد الطلب', '',
+    ...(quote && Number(quote.discount) > 0
+      ? [`المجموع: ${money(quote.subtotal)}`, `خصم الموقع: − ${money(quote.discount)}`, `الإجمالي بعد الخصم: ${money(quote.total)} (من غير التوصيل)`]
+      : [total ? `الإجمالي: ${money(total)} (من غير التوصيل)` : 'الإجمالي: هيتحدد (من غير التوصيل)']),
+    ...(quote ? [] : ['طلب من الموقع: عليه خصم الموقع، بيتحسب عند تأكيد الطلب']), '',
     `الاسم: ${name}`, `الموبايل: ${phone}`, `العنوان: ${addr}`, ...(note ? [`ملاحظات: ${note}`] : [])].join('\n');
   track('whatsapp', { detail: 'طلب من السلة' });
   const url = waLink(msg);
