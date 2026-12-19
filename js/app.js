@@ -148,6 +148,8 @@ function applySettings() {
 
 const CAT_ICONS = { acc_protect: '🛡️', chargers: '🔌', cables: '🔗', audio: '🎧', watch: '⌚', car: '🚗', storage: '💾', stands: '📸', pc: '💻', dish: '📡', other: '🔋' };
 const catIcon = (id) => CAT_ICONS[id] || '📦';
+const CAT_PHOTOS = ['acc_protect','chargers','cables','audio','watch','car','storage','stands','pc','dish','other'];
+const catPic = (c) => CAT_PHOTOS.includes(c.id) ? `<span class="c-ico c-photo"><img src="images/cats/${c.id}.jpg?v=1" alt="${esc(c.name)}" loading="lazy"></span>` : `<span class="c-ico">${catIcon(c.id)}</span>`;
 
 function renderFilters() {
   const all = [['all', 'الكل'], ...(PRODUCTS.some(onOffer) ? [['offers', '🔥 العروض']] : []), ...CATS.map(c => [c.id, c.name])];
@@ -164,7 +166,7 @@ function renderCatTiles() {
   const grid = $('#catGrid');
   if (grid) grid.innerHTML = CATS.filter(c => counts[c.id]).map(c => `
     <button class="cat-tile" data-cat="${esc(c.id)}">
-      <span class="c-ico">${catIcon(c.id)}</span>
+      ${catPic(c)}
       <strong>${esc(c.name)}</strong>
       <small>${countLabel(counts[c.id])}</small>
     </button>`).join('');
