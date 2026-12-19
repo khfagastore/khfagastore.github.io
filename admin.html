@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/admin.css?v=10">
+  <link rel="stylesheet" href="css/admin.css?v=11">
 </head>
 <body>
 
@@ -42,14 +42,41 @@
 <!-- ===== Panel ===== -->
 <main id="panelView" class="wrap" hidden>
   <nav class="tabs">
-    <button class="tab active" data-tab="stats">الإحصائيات</button>
+    <button class="tab active" data-tab="orders">الطلبات <span class="tbadge" id="ordBadge" hidden></span></button>
+    <button class="tab" data-tab="stats">الإحصائيات</button>
     <button class="tab" data-tab="products">المنتجات</button>
     <button class="tab" data-tab="cats">الأقسام</button>
     <button class="tab" data-tab="settings">بيانات المحل</button>
   </nav>
 
+  <!-- Orders -->
+  <section id="tab-orders" class="tabpane">
+    <div class="row stats-head">
+      <h2 class="grow">طلبات العملاء</h2>
+      <button class="btn ghost" id="oRefresh" type="button">تحديث</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><strong id="oNew">-</strong><span>طلب جديد</span></div>
+      <div class="kpi"><strong id="oPrep">-</strong><span>بيتجهز</span></div>
+      <div class="kpi"><strong id="oToday">-</strong><span>طلب النهارده</span></div>
+      <div class="kpi"><strong id="oTodaySales">-</strong><span>قيمة طلبات النهارده بعد الخصم</span></div>
+    </div>
+    <div class="periods" id="oFilter">
+      <button class="per active" data-s="open">المفتوحة</button>
+      <button class="per" data-s="new">جديد</button>
+      <button class="per" data-s="preparing">بيتجهز</button>
+      <button class="per" data-s="delivered">اتوصّل</button>
+      <button class="per" data-s="cancelled">اتلغى</button>
+      <button class="per" data-s="all">الكل</button>
+    </div>
+    <input type="search" id="oSearch" class="osearch" placeholder="دوّر برقم الطلب أو الاسم أو الموبايل">
+    <div id="oList" class="olist"></div>
+    <div class="center"><button class="btn ghost" id="oMore" hidden>اعرض أكتر</button></div>
+    <p class="muted">الطلب بيتسجل هنا أول ما الزبون يدوس "ابعت الطلب على واتساب" في الموقع، حتى لو مكملش وبعت الرسالة. الأسعار محسوبة من أسعار الموقع وقت الطلب، والتوصيل مش محسوب. الصفحة دي بتتحدث لوحدها كل دقيقة.</p>
+  </section>
+
   <!-- Stats -->
-  <section id="tab-stats" class="tabpane">
+  <section id="tab-stats" class="tabpane" hidden>
     <div class="row stats-head">
       <h2 class="grow">إحصائيات الموقع</h2>
       <button class="btn ghost" id="stRefresh" type="button">تحديث</button>
@@ -61,25 +88,37 @@
       <button class="per" data-p="all">من الأول</button>
     </div>
     <div class="kpis">
-      <div class="kpi"><strong id="kVisitors">-</strong><span>زائر</span></div>
-      <div class="kpi"><strong id="kVisits">-</strong><span>زيارة</span></div>
-      <div class="kpi"><strong id="kWa">-</strong><span>طلب / سؤال واتساب</span></div>
-      <div class="kpi"><strong id="kSearch">-</strong><span>بحث في المنتجات</span></div>
-      <div class="kpi"><strong id="kChat">-</strong><span>رسالة للشات</span></div>
+      <div class="kpi"><strong id="kOrders">-</strong><span>طلب من الموقع</span><em id="cOrders"></em></div>
+      <div class="kpi"><strong id="kSales">-</strong><span>قيمة الطلبات بعد الخصم</span><em id="cSales"></em></div>
+      <div class="kpi"><strong id="kVisitors">-</strong><span>زائر</span><em id="cVisitors"></em></div>
+      <div class="kpi"><strong id="kVisits">-</strong><span>زيارة</span><em id="cVisits"></em></div>
+      <div class="kpi"><strong id="kWa">-</strong><span>ضغطة على واتساب</span><em id="cWa"></em></div>
+      <div class="kpi"><strong id="kSearch">-</strong><span>بحث في المنتجات</span><em id="cSearch"></em></div>
+      <div class="kpi"><strong id="kChat">-</strong><span>رسالة للشات</span><em id="cChat"></em></div>
     </div>
     <div class="card">
-      <h2>الزوار آخر 14 يوم</h2>
-      <div class="bars" id="stDaily"></div>
+      <h2>آخر 14 يوم</h2>
+      <p class="legend"><i class="lg-v"></i>زوار <i class="lg-w"></i>واتساب <i class="lg-o"></i>طلبات</p>
+      <div class="days" id="stDaily"></div>
     </div>
     <div class="card">
       <h2>أكتر منتجات اتسأل عليها (آخر 30 يوم)</h2>
       <ol class="toplist" id="stProducts"></ol>
     </div>
     <div class="card">
+      <h2>أكتر منتجات اتطلبت من السلة (آخر 30 يوم)</h2>
+      <ol class="toplist" id="stOrdered"></ol>
+    </div>
+    <div class="card">
+      <h2>دوّروا عليها وملقوهاش عندك (آخر 30 يوم)</h2>
+      <p class="muted">كلمات الناس كتبتها في البحث والموقع مطلعش ولا منتج. ممكن تكون حاجة تجيبها للمحل، أو منتج موجود باسم تاني.</p>
+      <ol class="toplist" id="stNoHits"></ol>
+    </div>
+    <div class="card">
       <h2>أكتر حاجات الناس دوّرت عليها (آخر 30 يوم)</h2>
       <ol class="toplist" id="stSearches"></ol>
     </div>
-    <p class="muted">"طلب / سؤال واتساب" يعني حد داس على زرار واتساب من الموقع. زياراتك إنت وإنت داخل على حسابك مش بتتحسب.</p>
+    <p class="muted">"ضغطة على واتساب" يعني حد داس على أي زرار واتساب في الموقع. الطلبات الملغية مش محسوبة. زياراتك إنت وإنت داخل على حسابك مش بتتحسب. الرقم الصغير تحت كل خانة في "النهارده" هو المتوسط اليومي لآخر 7 أيام عشان تقارن.</p>
   </section>
 
   <!-- Products -->
@@ -191,6 +230,6 @@
 
 <script src="js/vendor/supabase.js"></script>
 <script src="js/config.js?v=7"></script>
-<script src="js/admin.js?v=10"></script>
+<script src="js/admin.js?v=11"></script>
 </body>
 </html>

@@ -101,29 +101,41 @@ function closeCart() {
   $('#cartDrawer').classList.remove('open'); $('#cartDrawer').setAttribute('aria-hidden', 'true');
   document.body.classList.remove('cart-open');
 }
-function sendOrder(e) {
+async function sendOrder(e) {
   e.preventDefault();
   const lines = cartLines(); if (!lines.length) return;
   const name = $('#oName').value.trim(), phone = $('#oPhone').value.trim(), addr = $('#oAddr').value.trim(), note = $('#oNote').value.trim();
   if (!name) return toast('اكتب اسمك الأول');
   if (phone.replace(/\D/g, '').length < 10) return toast('اكتب رقم موبايل صحيح');
   if (!addr) return toast('اكتب العنوان');
+  const btn = $('#cartForm .cart-send');
+  if (btn.disabled) return;
+  /* نفتح صفحة واتساب فورًا (عشان الموبايل ميقفلهاش)، ونسجّل الطلب في لوحة التحكم في نفس الوقت */
+  const w = window.open('', '_blank');
+  btn.disabled = true;
+  let orderNo = null;
+  try {
+    const call = db.rpc('place_order', { p_items: lines.map(({ id, qty }) => ({ id: Number(id), qty })), p_name: name, p_phone: phone, p_address: addr, p_note: note || null, p_visitor: visitorId() });
+    const res = await Promise.race([call, new Promise(r => setTimeout(() => r({ timeout: true }), 5000))]);
+    if (res && !res.error && res.data) orderNo = res.data;
+  } catch (err) {}
+  btn.disabled = false;
   let total = 0;
   const items = lines.map(({ qty, p }, i) => {
     const priced = showPrices() && p.price != null;
     if (priced) total += unitPrice(p) * qty;
     return `${i + 1}. ${p.name} × ${qty}${priced ? ` = ${money(unitPrice(p) * qty)}${onOffer(p) ? ' (عرض)' : ''}` : ' (اسأل على السعر)'}`;
   });
-  const msg = [`طلب جديد من موقع ${shopName()}`, '', ...items, '',
+  const msg = [`طلب جديد من موقع ${shopName()}`, ...(orderNo ? [`رقم الطلب: #${orderNo}`] : []), '', ...items, '',
     ...(total ? [`المجموع: ${money(total)}`, `خصم الموقع 30%: − ${money(total - webPrice(total))}`, `الإجمالي بعد الخصم: ${money(webPrice(total))} (من غير التوصيل)`]
       : ['الإجمالي: هيتحدد (من غير التوصيل)']),
     'طلب من الموقع: عليه خصم 30% على كل حاجة', '',
     `الاسم: ${name}`, `الموبايل: ${phone}`, `العنوان: ${addr}`, ...(note ? [`ملاحظات: ${note}`] : [])].join('\n');
   track('whatsapp', { detail: 'طلب من السلة' });
   const url = waLink(msg);
-  const w = window.open(url, '_blank');
-  if (w) w.opener = null; else location.href = url;
-  toast('افتح واتساب ودوس إرسال عشان الطلب يوصلنا');
+  if (w && !w.closed) { try { w.opener = null; w.location.href = url; } catch (err) { location.href = url; } }
+  else location.href = url;
+  toast(orderNo ? `طلبك رقم ${orderNo} اتسجل. دوس إرسال في واتساب عشان يوصلنا` : 'افتح واتساب ودوس إرسال عشان الطلب يوصلنا');
 }
 
 function applySettings() {
@@ -334,7 +346,7 @@ function trackSearch(q) {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
     const t = q.trim().slice(0, 80);
-    if (t.length >= 2 && t !== lastSearch) { lastSearch = t; track('search', { detail: t }); }
+    if (t.length >= 2 && t !== lastSearch) { lastSearch = t; track('search', { detail: t, hits: Math.min(filtered().length, 1000) }); }
   }, 1500);
 }
 

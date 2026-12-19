@@ -47,6 +47,8 @@ async function checkSession() {
   const { data, error } = await db.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
   if (error || !data) return show('pendingView');
   show('panelView');
+  loadOrders();
+  startOrderTimer();
   loadStats();
   loadKeyStatus();
   loadRules();
@@ -340,22 +342,120 @@ async function loadStats() {
 }
 function renderStats() {
   if (!STATS) return;
-  const p = (STATS.periods || {})[statPeriod] || {};
-  $('#kVisitors').textContent = num(p.visitors);
-  $('#kVisits').textContent = num(p.visits);
-  $('#kWa').textContent = num(p.whatsapp);
-  $('#kSearch').textContent = num(p.searches);
-  $('#kChat').textContent = num(p.chats);
+  const P = STATS.periods || {};
+  const p = P[statPeriod] || {}, prev = P.prev7 || {};
+  const set = (id, v) => { $('#' + id).textContent = v; };
+  set('kOrders', num(p.orders)); set('kSales', money(p.sales));
+  set('kVisitors', num(p.visitors)); set('kVisits', num(p.visits));
+  set('kWa', num(p.whatsapp)); set('kSearch', num(p.searches)); set('kChat', num(p.chats));
+  /* المقارنة: النهارده قصاد متوسط آخر 7 أيام */
+  const cmp = (id, key, isMoney) => {
+    const el = $('#' + id); if (!el) return;
+    if (statPeriod !== 'today') { el.textContent = ''; return; }
+    const avg = Number(prev[key] || 0) / 7;
+    const shown = isMoney ? money(Math.round(avg)) : num(Math.round(avg * 10) / 10);
+    const today = Number(p[key] || 0);
+    el.className = today > avg ? 'up' : today < avg ? 'down' : '';
+    el.textContent = `متوسط 7 أيام: ${shown}`;
+  };
+  cmp('cOrders', 'orders'); cmp('cSales', 'sales', true); cmp('cVisitors', 'visitors'); cmp('cVisits', 'visits');
+  cmp('cWa', 'whatsapp'); cmp('cSearch', 'searches'); cmp('cChat', 'chats');
   const days = STATS.daily || [];
-  const max = Math.max(1, ...days.map(d => d.visitors));
-  $('#stDaily').innerHTML = days.map(d => {
+  const max = Math.max(1, ...days.map(d => Math.max(d.visitors, d.whatsapp || 0, d.orders || 0)));
+  $('#stDaily').innerHTML = days.slice().reverse().map((d, i) => {
     const dt = new Date(d.day + 'T12:00:00');
-    const lbl = dt.toLocaleDateString('ar-EG', { day: 'numeric', month: 'numeric' });
-    return `<div class="bar"><span class="bv">${num(d.visitors)}</span><i style="height:${Math.round(d.visitors / max * 100)}%"></i><small>${escS(lbl)}</small></div>`;
+    const lbl = i === 0 ? 'النهارده' : i === 1 ? 'امبارح' : dt.toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'numeric' });
+    const bar = (cls, v) => `<div class="dbar"><i class="${cls}" style="width:${v ? Math.max(3, Math.round(v / max * 100)) : 0}%"></i><b>${num(v)}</b></div>`;
+    return `<div class="day"><small>${escS(lbl)}</small><div class="dbars">${bar('lg-v', d.visitors)}${bar('lg-w', d.whatsapp || 0)}${bar('lg-o', d.orders || 0)}</div></div>`;
   }).join('');
   const li = (arr, key) => arr.length ? arr.map(x => `<li><span>${escS(x[key])}</span><b>${num(x.n)}</b></li>`).join('') : '<li class="none">لسه مفيش</li>';
   $('#stProducts').innerHTML = li(STATS.top_products || [], 'name');
+  $('#stOrdered').innerHTML = li(STATS.top_ordered || [], 'name');
+  $('#stNoHits').innerHTML = li(STATS.no_result_searches || [], 'q');
   $('#stSearches').innerHTML = li(STATS.top_searches || [], 'q');
+}
+
+/* ---------- customer orders ---------- */
+const money = (n) => `${Number(n || 0).toLocaleString('ar-EG')} ج.م`;
+const ST = { new: 'جديد', preparing: 'بيتجهز', delivered: 'اتوصّل', cancelled: 'اتلغى' };
+let ORDERS = [], oFilter = 'open', oShown = 20, lastMaxId = null, oTimer = null;
+const cairoDay = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+function whenLabel(ts) {
+  const d = new Date(ts), today = cairoDay(Date.now()), y = cairoDay(Date.now() - 864e5);
+  const t = d.toLocaleTimeString('ar-EG', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' });
+  const day = cairoDay(d);
+  if (day === today) return `النهارده ${t}`;
+  if (day === y) return `امبارح ${t}`;
+  return `${d.toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'numeric' })} ${t}`;
+}
+const waNum = (ph) => { let d = String(ph).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '2' + d; return d; };
+async function loadOrders(quiet) {
+  const { data, error } = await db.from('orders')
+    .select('id,created_at,status,status_at,items,pieces,subtotal,discount,total,unpriced,customer_name,phone,address,note')
+    .order('id', { ascending: false }).limit(500);
+  if (error) { if (!quiet) toast(arErr(error)); return; }
+  const maxId = data.length ? data[0].id : 0;
+  if (lastMaxId !== null && maxId > lastMaxId) toast('🛒 وصل طلب جديد من الموقع');
+  lastMaxId = maxId;
+  ORDERS = data; renderOrders();
+}
+function renderOrders() {
+  const today = cairoDay(Date.now());
+  const nNew = ORDERS.filter(o => o.status === 'new').length;
+  const todays = ORDERS.filter(o => o.status !== 'cancelled' && cairoDay(o.created_at) === today);
+  $('#oNew').textContent = num(nNew);
+  $('#oPrep').textContent = num(ORDERS.filter(o => o.status === 'preparing').length);
+  $('#oToday').textContent = num(todays.length);
+  $('#oTodaySales').textContent = money(todays.reduce((a, o) => a + Number(o.total), 0));
+  const badge = $('#ordBadge'); badge.hidden = !nNew; badge.textContent = num(nNew);
+  const q = norm($('#oSearch').value.trim()).replace(/^#/, '');
+  const qd = q.replace(/\D/g, '');
+  const list = ORDERS.filter(o => oFilter === 'all' ? true : oFilter === 'open' ? (o.status === 'new' || o.status === 'preparing') : o.status === oFilter)
+    .filter(o => !q || String(o.id) === q || norm(o.customer_name).includes(q) || (qd.length >= 3 && String(o.phone).replace(/\D/g, '').includes(qd)));
+  const empty = { open: 'مفيش طلبات مفتوحة دلوقتي.', new: 'مفيش طلبات جديدة.', preparing: 'مفيش طلبات بتتجهز.', delivered: 'لسه مفيش طلبات اتوصّلت.', cancelled: 'مفيش طلبات ملغية.', all: 'لسه مفيش طلبات من الموقع.' };
+  $('#oList').innerHTML = list.slice(0, oShown).map(orderHtml).join('') || `<p class="none-box">${q ? 'مفيش طلب بالبحث ده.' : empty[oFilter]}</p>`;
+  $('#oMore').hidden = list.length <= oShown;
+}
+function orderHtml(o) {
+  const items = (o.items || []).map(i => `<li><span>${escS(i.name)} × ${num(i.qty)}${i.offer ? ' <em class="ooffer">عرض</em>' : ''}</span><b>${i.unit != null ? money(i.unit * i.qty) : 'من غير سعر'}</b></li>`).join('');
+  const btns = Object.entries(ST).map(([k, v]) => `<button type="button" class="ost-btn s-${k}${o.status === k ? ' on' : ''}" data-oid="${o.id}" data-st="${k}">${v}</button>`).join('');
+  return `<article class="order s-${o.status}">
+    <div class="ohead"><strong>طلب #${num(o.id)}</strong><span class="obadge s-${o.status}">${ST[o.status]}</span></div>
+    <p class="owhen">${whenLabel(o.created_at)}</p>
+    <div class="ocust">
+      <p><b>${escS(o.customer_name)}</b></p>
+      <p dir="ltr" class="ophone">${escS(o.phone)}</p>
+      <p>📍 ${escS(o.address)}</p>
+      ${o.note ? `<p class="onote">📝 ${escS(o.note)}</p>` : ''}
+      <div class="row oact">
+        <a class="btn ghost small" href="tel:${escS(String(o.phone).replace(/[^\d+]/g, ''))}">📞 اتصل</a>
+        <a class="btn ghost small" href="https://wa.me/${waNum(o.phone)}" target="_blank" rel="noopener">💬 واتساب</a>
+      </div>
+    </div>
+    <ul class="oitems">${items}</ul>
+    <div class="osum">
+      ${Number(o.subtotal) ? `<p><span>المجموع</span><b>${money(o.subtotal)}</b></p><p class="ooff"><span>خصم الموقع 30%</span><b>− ${money(o.discount)}</b></p>` : ''}
+      <p class="otot"><span>الإجمالي بعد الخصم</span><b>${Number(o.subtotal) ? money(o.total) : 'هيتحدد'}</b></p>
+      ${o.unpriced ? `<p class="ohint">${o.unpriced === 1 ? 'منتج واحد' : num(o.unpriced) + ' منتجات'} من غير سعر، مش محسوب في الإجمالي.</p>` : ''}
+      <p class="ohint">${num(o.pieces)} قطعة · التوصيل مش محسوب</p>
+    </div>
+    <div class="ostatus">${btns}</div>
+  </article>`;
+}
+async function onOrderStatus(e) {
+  const b = e.target.closest('.ost-btn'); if (!b || b.classList.contains('on')) return;
+  const id = Number(b.dataset.oid), st = b.dataset.st;
+  b.disabled = true;
+  const { error } = await db.rpc('set_order_status', { p_id: id, p_status: st });
+  b.disabled = false;
+  if (error) return toast(arErr(error));
+  const o = ORDERS.find(x => x.id === id); if (o) { o.status = st; o.status_at = new Date().toISOString(); }
+  renderOrders();
+  toast(`طلب #${num(id)}: ${ST[st]} ✔`);
+}
+function startOrderTimer() {
+  clearInterval(oTimer);
+  oTimer = setInterval(() => { if (!document.hidden && !$('#panelView').hidden) loadOrders(true); }, 60000);
 }
 
 /* ---------- AI chat key ---------- */
@@ -407,7 +507,19 @@ document.addEventListener('DOMContentLoaded', () => {
     $$('.tab').forEach(x => x.classList.toggle('active', x === t));
     $$('.tabpane').forEach(p => { p.hidden = p.id !== 'tab-' + t.dataset.tab; });
     if (t.dataset.tab === 'stats') loadStats();
+    if (t.dataset.tab === 'orders') loadOrders(true);
   }));
+  $('#oRefresh').addEventListener('click', () => loadOrders());
+  $('#oFilter').addEventListener('click', (e) => {
+    const b = e.target.closest('.per'); if (!b) return;
+    oFilter = b.dataset.s; oShown = 20;
+    $$('#oFilter .per').forEach(x => x.classList.toggle('active', x === b));
+    renderOrders();
+  });
+  $('#oSearch').addEventListener('input', () => { oShown = 20; renderOrders(); });
+  $('#oMore').addEventListener('click', () => { oShown += 20; renderOrders(); });
+  $('#oList').addEventListener('click', onOrderStatus);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#panelView').hidden) loadOrders(true); });
   $('#pSearch').addEventListener('input', () => { shown = PAGE; renderProducts(); });
   $('#pCat').addEventListener('change', () => { shown = PAGE; renderProducts(); });
   $('#pMore').addEventListener('click', () => { shown += PAGE; renderProducts(); });
@@ -434,7 +546,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#stPeriods').addEventListener('click', (e) => {
     const b = e.target.closest('.per'); if (!b) return;
     statPeriod = b.dataset.p;
-    $$('.per').forEach(x => x.classList.toggle('active', x === b));
+    $$('#stPeriods .per').forEach(x => x.classList.toggle('active', x === b));
     renderStats();
   });
   db.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') show('loginView'); });
