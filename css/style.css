@@ -402,3 +402,9 @@ body.pv-open main,body.pv-open .footer,body.pv-open .rating-strip{display:none}
 .web-deal{display:block;text-align:center;font-size:22px;font-weight:900;padding:12px 16px;border-radius:16px;line-height:1.4;margin:12px 0 8px}
 #products .web-deal{font-size:20px}
 @media (max-width:600px){.cat-tile .c-photo{max-width:96px}.web-deal{font-size:20px}#products .web-deal{font-size:18px}}
+
+/* out of stock */
+.p-badge-out{background:#3a3f4b;color:#f1f1f1}
+.p-img.p-out img{opacity:.55;filter:grayscale(.6)}
+.out-btn{flex:1;display:flex;align-items:center;justify-content:center;padding:10px 12px;border-radius:999px;border:1px dashed #5a6070;color:#c9ccd3;font-weight:700;font-size:14px;cursor:default;text-align:center}
+.pv-actions .out-btn{flex:1}

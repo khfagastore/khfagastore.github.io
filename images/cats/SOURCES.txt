@@ -10,3 +10,4 @@ stands: unsplash xwp7CfqsObQ Shiwa ID
 pc: unsplash JzqqSAXYBL8 Nikita
 dish: unsplash -NWGWmcEwi4 Rasta Gubaz
 other: unsplash gYZHaBjGBbc Zulfugar Karimov
+misc: unsplash t5AZ01_iYqE Deepak Rastogi

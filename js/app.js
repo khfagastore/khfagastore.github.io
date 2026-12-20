@@ -27,10 +27,12 @@ const countLabel = (n) => n === 1 ? 'منتج واحد' : n === 2 ? 'منتجي�
 let CART = {};
 try { CART = JSON.parse(localStorage.getItem('kh_cart') || '{}') || {}; } catch (e) { CART = {}; }
 const saveCart = () => { try { localStorage.setItem('kh_cart', JSON.stringify(CART)); } catch (e) {} };
+const isOut = (p) => p && p.in_stock === false;
+const OUT_TXT = 'غير متوفر حاليًا';
 const cartCount = () => Object.values(CART).reduce((a, b) => a + b, 0);
 const productById = (id) => PRODUCTS.find(p => String(p.id) === String(id));
 function cartLines() {
-  return Object.entries(CART).map(([id, qty]) => ({ id, qty, p: productById(id) })).filter(l => l.p && l.qty > 0);
+  return Object.entries(CART).map(([id, qty]) => ({ id, qty, p: productById(id) })).filter(l => l.p && l.qty > 0 && !isOut(l.p));
 }
 function setQty(id, qty) {
   qty = Math.max(0, Math.min(99, qty | 0));
@@ -39,6 +41,7 @@ function setQty(id, qty) {
 }
 function addToCart(id) {
   const p = productById(id); if (!p) return;
+  if (isOut(p)) { toast(`${OUT_TXT}، اسألنا عليه واتساب`); return; }
   setQty(id, (CART[id] || 0) + 1);
   toast(`اتضاف للسلة: ${p.name.length > 30 ? p.name.slice(0, 30) + '…' : p.name}`);
   const b = $('#cartBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
@@ -156,7 +159,7 @@ function applySettings() {
 
 const CAT_ICONS = { acc_protect: '🛡️', chargers: '🔌', cables: '🔗', audio: '🎧', watch: '⌚', car: '🚗', storage: '💾', stands: '📸', pc: '💻', dish: '📡', other: '🔋' };
 const catIcon = (id) => CAT_ICONS[id] || '📦';
-const CAT_PHOTOS = ['acc_protect','chargers','cables','audio','watch','car','storage','stands','pc','dish','other'];
+const CAT_PHOTOS = ['acc_protect','chargers','cables','audio','watch','car','storage','stands','pc','dish','other','misc'];
 const catPic = (c) => CAT_PHOTOS.includes(c.id) ? `<span class="c-ico c-photo"><img src="images/cats/${c.id}.jpg?v=2" alt="${esc(c.name)}" loading="lazy"></span>` : `<span class="c-ico">${catIcon(c.id)}</span>`;
 
 function renderFilters() {
@@ -202,9 +205,10 @@ function filtered() {
 function cardHtml(p) {
     const hasPrice = showPrices() && p.price != null;
     const offer = hasPrice && onOffer(p);
+    const out = isOut(p);
   return `
     <article class="product">
-      <a class="p-img${p.image_path ? ' p-photo' : ' p-wait'}" href="#p-${p.id}" aria-label="${esc(p.name)}">${offer ? '<span class="p-badge">عرض</span>' : ''}${p.image_path
+      <a class="p-img${p.image_path ? ' p-photo' : ' p-wait'}${out ? ' p-out' : ''}" href="#p-${p.id}" aria-label="${esc(p.name)}">${out ? `<span class="p-badge p-badge-out">${OUT_TXT}</span>` : offer ? '<span class="p-badge">عرض</span>' : ''}${p.image_path
         ? `<img src="${esc(window.khImg(p.image_path))}" alt="${esc(p.name)}" loading="lazy">`
         : `<img src="images/logo.jpg" alt="" loading="lazy"><span class="p-img-note">الصورة قريب</span>`}</a>
       <div class="p-body">
@@ -216,9 +220,9 @@ function cardHtml(p) {
         </div>
         ${offer && p.offer_until ? `<small class="p-until">العرض لحد ${shortDate(p.offer_until)}</small>` : ''}
         <div class="p-actions">
-          <button type="button" class="add-btn${CART[p.id] ? ' in-cart' : ''}" data-add="${p.id}">${CART[p.id] ? `✓ في السلة (${CART[p.id]})` : '🛒 أضف للسلة'}</button>
+          ${out ? `<span class="out-btn">${OUT_TXT}</span>` : `<button type="button" class="add-btn${CART[p.id] ? ' in-cart' : ''}" data-add="${p.id}">${CART[p.id] ? `✓ في السلة (${CART[p.id]})` : '🛒 أضف للسلة'}</button>`}
           <a class="ask-btn" target="_blank" rel="noopener" data-pid="${p.id}" aria-label="اسأل على واتساب"
-             href="${esc(waLink(`أهلاً ${shopName()}، عايز ${hasPrice ? 'أطلب' : 'أسأل على'}: ${p.name}`))}">💬</a>
+             href="${esc(waLink(`أهلاً ${shopName()}، عايز ${hasPrice && !out ? 'أطلب' : 'أسأل على'}: ${p.name}`))}">💬</a>
         </div>
       </div>
     </article>`;
@@ -255,7 +259,7 @@ function showProduct(id) {
       <nav class="pv-crumbs"><a href="#products" data-back>‹ رجوع</a>${cat ? `<span>/</span><button type="button" data-cat="${esc(cat.id)}">${esc(cat.name)}</button>` : ''}</nav>
       <div class="pv-grid">
         <div class="pv-gallery">
-          <div class="pv-main${pics.length ? '' : ' p-wait'}">${onOffer(p) && hasPrice ? '<span class="p-badge">عرض</span>' : ''}
+          <div class="pv-main${pics.length ? '' : ' p-wait'}">${isOut(p) ? `<span class="p-badge p-badge-out">${OUT_TXT}</span>` : onOffer(p) && hasPrice ? '<span class="p-badge">عرض</span>' : ''}
             ${pics.length ? `<img id="pvMain" src="${esc(pics[0])}" alt="${esc(p.name)}">` : '<img src="images/logo.jpg" alt=""><span class="p-img-note">الصورة قريب</span>'}</div>
           ${pics.length > 1 ? `<div class="pv-thumbs">${pics.map((u, i) => `<button type="button" class="${i ? '' : 'active'}" data-pic="${esc(u)}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
         </div>
@@ -264,9 +268,9 @@ function showProduct(id) {
           <h1 class="pv-name">${esc(p.name)}</h1>
           ${priceBlock(p)}
           <div class="pv-actions">
-            <button type="button" class="btn btn-gold add-btn${CART[p.id] ? ' in-cart' : ''}" data-add="${p.id}">${CART[p.id] ? `✓ في السلة (${CART[p.id]})` : '🛒 أضف للسلة'}</button>
+            ${isOut(p) ? `<span class="btn out-btn">${OUT_TXT}</span>` : `<button type="button" class="btn btn-gold add-btn${CART[p.id] ? ' in-cart' : ''}" data-add="${p.id}">${CART[p.id] ? `✓ في السلة (${CART[p.id]})` : '🛒 أضف للسلة'}</button>`}
             <a class="btn btn-ghost" target="_blank" rel="noopener" data-pid="${p.id}"
-               href="${esc(waLink(`أهلاً ${shopName()}، عايز ${hasPrice ? 'أطلب' : 'أسأل على'}: ${p.name}`))}">💬 اسأل واتساب</a>
+               href="${esc(waLink(`أهلاً ${shopName()}، عايز ${hasPrice && !isOut(p) ? 'أطلب' : 'أسأل على'}: ${p.name}`))}">💬 اسأل واتساب</a>
           </div>
           ${p.description ? `<p class="pv-desc">${esc(p.description)}</p>` : ''}
           <div class="pv-box">
@@ -310,11 +314,11 @@ async function load() {
     const [s, c, p] = await Promise.all([
       db.from('settings').select('key,value'),
       db.from('categories').select('id,name,sort').order('sort'),
-      db.from('products').select('id,name,category_id,description,price,offer_price,offer_until,image_path,images,specs,sort').eq('visible', true).order('sort').order('id'),
+      db.from('products').select('id,name,category_id,description,price,offer_price,offer_until,image_path,images,specs,sort,in_stock').eq('visible', true).order('sort').order('id'),
     ]);
     if (s.error || c.error || p.error) throw (s.error || c.error || p.error);
     S = Object.fromEntries(s.data.map(r => [r.key, r.value]));
-    CATS = c.data; PRODUCTS = p.data;
+    CATS = c.data; PRODUCTS = p.data.slice().sort((a, b) => (b.in_stock !== false) - (a.in_stock !== false));
     applySettings();
     $('#prodLoading').hidden = true;
   } catch (e) {
