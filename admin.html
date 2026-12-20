@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/admin.css?v=11">
+  <link rel="stylesheet" href="css/admin.css?v=12">
 </head>
 <body>
 
@@ -43,6 +43,8 @@
 <main id="panelView" class="wrap" hidden>
   <nav class="tabs">
     <button class="tab active" data-tab="orders">الطلبات <span class="tbadge" id="ordBadge" hidden></span></button>
+    <button class="tab" data-tab="customers">العملاء</button>
+    <button class="tab" data-tab="promos">أكواد الخصم</button>
     <button class="tab" data-tab="stats">الإحصائيات</button>
     <button class="tab" data-tab="products">المنتجات</button>
     <button class="tab" data-tab="cats">الأقسام</button>
@@ -72,7 +74,53 @@
     <input type="search" id="oSearch" class="osearch" placeholder="دوّر برقم الطلب أو الاسم أو الموبايل">
     <div id="oList" class="olist"></div>
     <div class="center"><button class="btn ghost" id="oMore" hidden>اعرض أكتر</button></div>
-    <p class="muted">الطلب بيتسجل هنا أول ما الزبون يدوس "ابعت الطلب على واتساب" في الموقع، حتى لو مكملش وبعت الرسالة. الأسعار محسوبة من أسعار الموقع وقت الطلب، والتوصيل مش محسوب. الصفحة دي بتتحدث لوحدها كل دقيقة.</p>
+    <p class="muted">الطلب بيتسجل هنا أول ما الزبون يدوس "إكمال الطلب" في الموقع، حتى لو مبعتش رسالة الواتساب. الأسعار محسوبة من أسعار الموقع وقت الطلب، والتوصيل مش محسوب. الصفحة دي بتتحدث لوحدها كل دقيقة.</p>
+  </section>
+
+  <!-- Customers -->
+  <section id="tab-customers" class="tabpane" hidden>
+    <div class="row stats-head">
+      <h2 class="grow">العملاء</h2>
+      <button class="btn ghost" id="cuRefresh" type="button">تحديث</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><strong id="cuAll">-</strong><span>عميل طلب من الموقع</span></div>
+      <div class="kpi"><strong id="cuBack">-</strong><span>رجع طلب تاني</span></div>
+      <div class="kpi"><strong id="cuNew30">-</strong><span>عميل جديد آخر 30 يوم</span></div>
+    </div>
+    <div class="periods" id="cuSort">
+      <button class="per active" data-s="last">آخر طلب</button>
+      <button class="per" data-s="count">الأكتر طلبات</button>
+      <button class="per" data-s="spent">الأكتر شراء</button>
+      <button class="per" data-s="back">اللي رجعوا بس</button>
+    </div>
+    <input type="search" id="cuSearch" class="osearch" placeholder="دوّر بالاسم أو الموبايل">
+    <div id="cuList" class="olist"></div>
+    <div class="center"><button class="btn ghost" id="cuMore" hidden>اعرض أكتر</button></div>
+    <p class="muted">العميل بيتعرف برقم موبايله. أي حد يطلب من الموقع بيتسجل هنا لوحده، ولو طلب تاني بيتحسب عليه. الطلبات الملغية مش محسوبة في الشراء.</p>
+  </section>
+
+  <!-- Promo codes -->
+  <section id="tab-promos" class="tabpane" hidden>
+    <div class="card">
+      <h2>كود خصم جديد</h2>
+      <form id="pcForm" class="pcform">
+        <label>الكود (حروف إنجليزي أو أرقام)<input type="text" id="pcCode" maxlength="20" placeholder="مثلًا KHFAGA10" autocapitalize="characters" required></label>
+        <label>نوع الخصم
+          <select id="pcKind"><option value="percent">نسبة من الطلب %</option><option value="amount">مبلغ بالجنيه</option></select>
+        </label>
+        <label>قيمة الخصم<input type="number" id="pcValue" min="1" step="1" inputmode="numeric" required></label>
+        <label>آخر يوم للكود (اختياري)<input type="date" id="pcUntil"></label>
+        <label>يتستخدم كام مرة بالكتير (اختياري)<input type="number" id="pcMax" min="1" step="1" inputmode="numeric"></label>
+        <label>ملاحظة لنفسك (اختياري)<input type="text" id="pcNote" maxlength="100" placeholder="مثلًا: كود فيسبوك"></label>
+        <button class="btn" type="submit">ضيف الكود</button>
+      </form>
+      <p class="muted">الخصم عمره ما بينزّل الطلب تحت سعر الشراء: لو الكود أكبر من المكسب اللي فاضل بعد خصم الموقع، بيتطبق على قد المكسب بس.</p>
+    </div>
+    <div class="card">
+      <h2>الأكواد</h2>
+      <div id="pcList" class="pclist"></div>
+    </div>
   </section>
 
   <!-- Stats -->
@@ -233,6 +281,6 @@
 
 <script src="js/vendor/supabase.js"></script>
 <script src="js/config.js?v=7"></script>
-<script src="js/admin.js?v=14"></script>
+<script src="js/admin.js?v=15"></script>
 </body>
 </html>

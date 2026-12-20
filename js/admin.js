@@ -48,6 +48,8 @@ async function checkSession() {
   if (error || !data) return show('pendingView');
   show('panelView');
   loadOrders();
+  loadCustomers(true);
+  loadPromos();
   startOrderTimer();
   loadStats();
   loadKeyStatus();
@@ -427,9 +429,134 @@ function whenLabel(ts) {
   return `${d.toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'numeric' })} ${t}`;
 }
 const waNum = (ph) => { let d = String(ph).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '2' + d; return d; };
+const PAYS = { cash: 'كاش عند الاستلام', instapay: 'تحويل إنستا باي', vodafone: 'تحويل فودافون كاش' };
+const hasOff = (o) => Number(o.discount) > 0 || Number(o.promo_discount) > 0;
+/* العميل بيتعرف برقم موبايله: 01xxxxxxxxx */
+const phoneKey = (ph) => { let d = String(ph || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('20') && d.length === 12) d = '0' + d.slice(2); return d; };
+function repeatBadge(o) {
+  const k = phoneKey(o.phone);
+  const all = (CUST_ORDERS.length ? CUST_ORDERS : ORDERS).filter(x => phoneKey(x.phone) === k && x.status !== 'cancelled');
+  const before = all.filter(x => x.id < o.id).length;
+  return before ? `<p class="orepeat">🔁 عميل رجع: ده طلبه رقم ${num(before + 1)} من الموقع</p>` : '<p class="ofirst">🆕 أول طلب للعميل ده</p>';
+}
+
+/* ---------- customers (built from the orders) ---------- */
+let CUST_ORDERS = [], CUSTS = [], cuSort = 'last', cuShown = 30;
+async function loadCustomers(quiet) {
+  const { data, error } = await db.from('orders')
+    .select('id,created_at,status,customer_name,phone,address,governorate,delivery,total')
+    .order('id', { ascending: false }).limit(5000);
+  if (error) { if (!quiet) toast(arErr(error)); return; }
+  CUST_ORDERS = data;
+  const map = new Map();
+  for (const o of data) {
+    const k = phoneKey(o.phone); if (!k) continue;
+    let c = map.get(k);
+    if (!c) { c = { key: k, phone: o.phone, name: o.customer_name, addr: o.delivery === 'pickup' ? '' : o.address, gov: o.governorate || '', first: o.created_at, last: o.created_at, count: 0, spent: 0, cancelled: 0 }; map.set(k, c); }
+    if (o.status === 'cancelled') { c.cancelled++; continue; }
+    c.count++; c.spent += Number(o.total) || 0;
+    if (o.created_at < c.first) c.first = o.created_at;
+    if (!c.addr && o.delivery !== 'pickup') { c.addr = o.address; c.gov = o.governorate || c.gov; }
+  }
+  CUSTS = [...map.values()];
+  renderCustomers();
+  if (ORDERS.length) renderOrders();
+}
+function renderCustomers() {
+  const d30 = Date.now() - 30 * 864e5;
+  const real = CUSTS.filter(c => c.count > 0);
+  $('#cuAll').textContent = num(real.length);
+  $('#cuBack').textContent = num(real.filter(c => c.count > 1).length);
+  $('#cuNew30').textContent = num(real.filter(c => new Date(c.first).getTime() >= d30).length);
+  const q = norm($('#cuSearch').value.trim()), qd = q.replace(/\D/g, '');
+  let list = CUSTS.filter(c => !q || norm(c.name).includes(q) || (qd.length >= 3 && c.key.includes(qd)));
+  if (cuSort === 'back') list = list.filter(c => c.count > 1);
+  const by = { last: (a, b) => b.last.localeCompare(a.last), count: (a, b) => b.count - a.count || b.last.localeCompare(a.last), spent: (a, b) => b.spent - a.spent, back: (a, b) => b.count - a.count };
+  list.sort(by[cuSort]);
+  $('#cuList').innerHTML = list.slice(0, cuShown).map(c => `<article class="order cust">
+    <div class="ohead"><strong>${escS(c.name)}</strong>${c.count > 1 ? `<span class="obadge s-delivered">🔁 رجع ${num(c.count)} مرات</span>` : `<span class="obadge s-new">${c.count ? 'طلب مرة' : 'طلبه اتلغى'}</span>`}</div>
+    <p dir="ltr" class="ophone">${escS(c.phone)}</p>
+    ${c.addr ? `<p>📍 ${c.gov ? escS(c.gov) + '، ' : ''}${escS(c.addr)}</p>` : '<p>🏪 بيستلم من المحل</p>'}
+    <div class="cstats">
+      <p><span>الطلبات</span><b>${num(c.count)}</b></p>
+      <p><span>اشترى بـ</span><b>${money(c.spent)}</b></p>
+      <p><span>أول طلب</span><b>${whenLabel(c.first)}</b></p>
+      <p><span>آخر طلب</span><b>${whenLabel(c.last)}</b></p>
+    </div>
+    <div class="row oact">
+      <a class="btn ghost small" href="tel:${escS(String(c.phone).replace(/[^\d+]/g, ''))}">📞 اتصل</a>
+      <a class="btn ghost small" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener">💬 واتساب</a>
+      <button class="btn ghost small" type="button" data-cu-orders="${escS(c.key)}">🧾 طلباته</button>
+    </div>
+  </article>`).join('') || `<p class="none-box">${q ? 'مفيش عميل بالبحث ده.' : 'لسه مفيش عملاء طلبوا من الموقع.'}</p>`;
+  $('#cuMore').hidden = list.length <= cuShown;
+}
+function showCustomerOrders(key) {
+  $$('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === 'orders'));
+  $$('.tabpane').forEach(p => { p.hidden = p.id !== 'tab-orders'; });
+  oFilter = 'all'; $$('#oFilter .per').forEach(x => x.classList.toggle('active', x.dataset.s === 'all'));
+  $('#oSearch').value = key; oShown = 20; renderOrders();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---------- promo codes ---------- */
+let PROMOS = [];
+async function loadPromos() {
+  const { data, error } = await db.from('promo_codes').select('*').order('created_at', { ascending: false });
+  if (error) { $('#pcList').innerHTML = '<p class="none-box">مقدرناش نجيب الأكواد.</p>'; return; }
+  PROMOS = data; renderPromos();
+}
+function promoState(c) {
+  const today = cairoDay(Date.now());
+  if (!c.active) return ['off', 'موقوف'];
+  if (c.expires_on && c.expires_on < today) return ['off', 'خلص وقته'];
+  if (c.max_uses && c.uses >= c.max_uses) return ['off', 'خلص عدده'];
+  return ['on', 'شغال'];
+}
+function renderPromos() {
+  $('#pcList').innerHTML = PROMOS.map(c => {
+    const [st, label] = promoState(c);
+    return `<div class="pcitem ${st}">
+      <div class="pchead"><b dir="ltr">${escS(c.code)}</b><span class="obadge ${st === 'on' ? 's-delivered' : 's-cancelled'}">${label}</span></div>
+      <p>${c.kind === 'percent' ? `خصم ${num(c.value)}% من الطلب` : `خصم ${money(c.value)}`}${c.expires_on ? ` · لحد ${escS(c.expires_on)}` : ''}</p>
+      <p class="muted">اتستخدم ${num(c.uses)} مرة${c.max_uses ? ` من ${num(c.max_uses)}` : ''}${c.note ? ` · ${escS(c.note)}` : ''}</p>
+      <div class="row oact">
+        <button class="btn ghost small" type="button" data-pc-toggle="${escS(c.code)}">${c.active ? '⏸️ وقّفه' : '▶️ شغّله'}</button>
+        <button class="btn ghost small" type="button" data-pc-del="${escS(c.code)}">🗑️ امسحه</button>
+      </div>
+    </div>`;
+  }).join('') || '<p class="none-box">لسه مفيش أكواد خصم.</p>';
+}
+async function onPromoAdd(e) {
+  e.preventDefault();
+  const code = $('#pcCode').value.trim().toUpperCase().replace(/\s+/g, '');
+  if (!/^[A-Z0-9_-]{3,20}$/.test(code)) return toast('الكود لازم يكون من 3 لـ 20 حرف إنجليزي أو رقم');
+  const kind = $('#pcKind').value, value = Number($('#pcValue').value);
+  if (!(value > 0)) return toast('اكتب قيمة الخصم');
+  if (kind === 'percent' && value > 100) return toast('النسبة متزيدش عن 100%');
+  const max = $('#pcMax').value ? Number($('#pcMax').value) : null;
+  const row = { code, kind, value, expires_on: $('#pcUntil').value || null, max_uses: max, note: $('#pcNote').value.trim() || null };
+  const { error } = await db.from('promo_codes').insert(row);
+  if (error) return toast(/duplicate|unique/i.test(error.message || '') ? 'الكود ده موجود قبل كده' : arErr(error));
+  e.target.reset(); toast(`الكود ${code} اتضاف ✔`); loadPromos();
+}
+async function onPromoClick(e) {
+  const t = e.target.closest('[data-pc-toggle],[data-pc-del]'); if (!t) return;
+  if (t.dataset.pcToggle) {
+    const c = PROMOS.find(x => x.code === t.dataset.pcToggle); if (!c) return;
+    const { error } = await db.from('promo_codes').update({ active: !c.active }).eq('code', c.code);
+    if (error) return toast(arErr(error));
+    toast(c.active ? 'الكود اتوقف' : 'الكود اشتغل'); return loadPromos();
+  }
+  const code = t.dataset.pcDel;
+  if (!(await askConfirm(`تمسح الكود ${code}؟`))) return;
+  const { error } = await db.from('promo_codes').delete().eq('code', code);
+  if (error) return toast(arErr(error));
+  toast('الكود اتمسح'); loadPromos();
+}
 async function loadOrders(quiet) {
   const { data, error } = await db.from('orders')
-    .select('id,created_at,status,status_at,items,pieces,subtotal,discount,total,unpriced,customer_name,phone,address,note')
+    .select('id,created_at,status,status_at,items,pieces,subtotal,discount,total,unpriced,customer_name,phone,address,note,governorate,delivery,payment,promo_code,promo_discount')
     .order('id', { ascending: false }).limit(500);
   if (error) { if (!quiet) toast(arErr(error)); return; }
   const maxId = data.length ? data[0].id : 0;
@@ -449,7 +576,7 @@ function renderOrders() {
   const q = norm($('#oSearch').value.trim()).replace(/^#/, '');
   const qd = q.replace(/\D/g, '');
   const list = ORDERS.filter(o => oFilter === 'all' ? true : oFilter === 'open' ? (o.status === 'new' || o.status === 'preparing') : o.status === oFilter)
-    .filter(o => !q || String(o.id) === q || norm(o.customer_name).includes(q) || (qd.length >= 3 && String(o.phone).replace(/\D/g, '').includes(qd)));
+    .filter(o => !q || String(o.id) === q || norm(o.customer_name).includes(q) || (qd.length >= 3 && (String(o.phone).replace(/\D/g, '').includes(qd) || phoneKey(o.phone) === qd)));
   const empty = { open: 'مفيش طلبات مفتوحة دلوقتي.', new: 'مفيش طلبات جديدة.', preparing: 'مفيش طلبات بتتجهز.', delivered: 'لسه مفيش طلبات اتوصّلت.', cancelled: 'مفيش طلبات ملغية.', all: 'لسه مفيش طلبات من الموقع.' };
   $('#oList').innerHTML = list.slice(0, oShown).map(orderHtml).join('') || `<p class="none-box">${q ? 'مفيش طلب بالبحث ده.' : empty[oFilter]}</p>`;
   $('#oMore').hidden = list.length <= oShown;
@@ -463,7 +590,10 @@ function orderHtml(o) {
     <div class="ocust">
       <p><b>${escS(o.customer_name)}</b></p>
       <p dir="ltr" class="ophone">${escS(o.phone)}</p>
-      <p>📍 ${escS(o.address)}</p>
+      ${repeatBadge(o)}
+      <p>${o.delivery === 'pickup' ? '🏪 استلام من المحل' : `🚚 توصيل${o.governorate ? ' · ' + escS(o.governorate) : ''}`}</p>
+      ${o.delivery === 'pickup' ? '' : `<p>📍 ${escS(o.address)}</p>`}
+      <p>💵 الدفع: <b>${PAYS[o.payment] || PAYS.cash}</b></p>
       ${o.note ? `<p class="onote">📝 ${escS(o.note)}</p>` : ''}
       <div class="row oact">
         <a class="btn ghost small" href="tel:${escS(String(o.phone).replace(/[^\d+]/g, ''))}">📞 اتصل</a>
@@ -472,11 +602,13 @@ function orderHtml(o) {
     </div>
     <ul class="oitems">${items}</ul>
     <div class="osum">
-      ${Number(o.discount) > 0 ? `<p><span>المجموع</span><b>${money(o.subtotal)}</b></p><p class="ooff"><span>خصم الموقع (30% من المكسب)</span><b>− ${money(o.discount)}</b></p>` : ''}
-      <p class="otot"><span>${Number(o.discount) > 0 ? 'الإجمالي بعد الخصم' : 'الإجمالي'}</span><b>${Number(o.subtotal) ? money(o.total) : 'هيتحدد'}</b></p>
+      ${hasOff(o) ? `<p><span>المجموع</span><b>${money(o.subtotal)}</b></p>` : ''}
+      ${Number(o.discount) > 0 ? `<p class="ooff"><span>خصم الموقع (30% من المكسب)</span><b>− ${money(o.discount)}</b></p>` : ''}
+      ${Number(o.promo_discount) > 0 ? `<p class="ooff"><span>كود الخصم ${escS(o.promo_code)}</span><b>− ${money(o.promo_discount)}</b></p>` : ''}
+      <p class="otot"><span>${hasOff(o) ? 'الإجمالي بعد الخصم' : 'الإجمالي'}</span><b>${Number(o.subtotal) ? money(o.total) : 'هيتحدد'}</b></p>
       ${Number(o.subtotal) && !(Number(o.discount) > 0) ? '<p class="ohint">مفيش خصم موقع على الطلب ده: المنتجات ملهاش سعر شراء متسجل، أو مفيهاش مكسب.</p>' : ''}
       ${o.unpriced ? `<p class="ohint">${o.unpriced === 1 ? 'منتج واحد' : num(o.unpriced) + ' منتجات'} من غير سعر، مش محسوب في الإجمالي.</p>` : ''}
-      <p class="ohint">${num(o.pieces)} قطعة · التوصيل مش محسوب</p>
+      <p class="ohint">${num(o.pieces)} قطعة${o.delivery === 'pickup' ? '' : ' · التوصيل مش محسوب'}</p>
     </div>
     <div class="ostatus">${btns}</div>
   </article>`;
@@ -494,7 +626,7 @@ async function onOrderStatus(e) {
 }
 function startOrderTimer() {
   clearInterval(oTimer);
-  oTimer = setInterval(() => { if (!document.hidden && !$('#panelView').hidden) loadOrders(true); }, 60000);
+  oTimer = setInterval(() => { if (!document.hidden && !$('#panelView').hidden) { loadOrders(true); loadCustomers(true); } }, 60000);
 }
 
 /* ---------- AI chat key ---------- */
@@ -547,6 +679,8 @@ document.addEventListener('DOMContentLoaded', () => {
     $$('.tabpane').forEach(p => { p.hidden = p.id !== 'tab-' + t.dataset.tab; });
     if (t.dataset.tab === 'stats') loadStats();
     if (t.dataset.tab === 'orders') loadOrders(true);
+    if (t.dataset.tab === 'customers') loadCustomers(true);
+    if (t.dataset.tab === 'promos') loadPromos();
   }));
   $('#oRefresh').addEventListener('click', () => loadOrders());
   $('#oFilter').addEventListener('click', (e) => {
@@ -558,6 +692,18 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#oSearch').addEventListener('input', () => { oShown = 20; renderOrders(); });
   $('#oMore').addEventListener('click', () => { oShown += 20; renderOrders(); });
   $('#oList').addEventListener('click', onOrderStatus);
+  $('#cuRefresh').addEventListener('click', () => loadCustomers());
+  $('#cuSort').addEventListener('click', (e) => {
+    const b = e.target.closest('.per'); if (!b) return;
+    cuSort = b.dataset.s; cuShown = 30;
+    $$('#cuSort .per').forEach(x => x.classList.toggle('active', x === b));
+    renderCustomers();
+  });
+  $('#cuSearch').addEventListener('input', () => { cuShown = 30; renderCustomers(); });
+  $('#cuMore').addEventListener('click', () => { cuShown += 30; renderCustomers(); });
+  $('#cuList').addEventListener('click', (e) => { const b = e.target.closest('[data-cu-orders]'); if (b) showCustomerOrders(b.dataset.cuOrders); });
+  $('#pcForm').addEventListener('submit', onPromoAdd);
+  $('#pcList').addEventListener('click', onPromoClick);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#panelView').hidden) loadOrders(true); });
   $('#pSearch').addEventListener('input', () => { shown = PAGE; renderProducts(); });
   $('#pCat').addEventListener('change', () => { shown = PAGE; renderProducts(); });

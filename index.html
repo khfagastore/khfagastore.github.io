@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=22">
+  <link rel="stylesheet" href="css/style.css?v=23">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -258,6 +258,7 @@
         <li><a href="#services">الصيانة والسوفت وير</a></li>
         <li><a href="#reviews">آراء العملاء</a></li>
         <li><a href="#contact">العنوان والمواعيد</a></li>
+        <li><a href="terms.html">الشروط والسياسات</a></li>
         <li><a href="admin.html">تسجيل الدخول</a></li>
       </ul>
     </div>
@@ -288,14 +289,67 @@
     <div id="cartItems"></div>
     <div class="cart-sum" id="cartSum"></div>
     <form class="cart-form" id="cartForm" novalidate>
-      <h3>بيانات التوصيل</h3>
+      <h3>إكمال الطلب</h3>
       <input type="text" id="oName" placeholder="اسمك" autocomplete="name" maxlength="60">
       <input type="tel" id="oPhone" placeholder="رقم موبايلك" autocomplete="tel" inputmode="tel" maxlength="20">
-      <input type="text" id="oAddr" placeholder="العنوان بالتفصيل" autocomplete="street-address" maxlength="200">
+      <h4>الاستلام</h4>
+      <div class="seg" id="oDelivery" role="radiogroup" aria-label="طريقة الاستلام">
+        <button type="button" data-v="delivery" class="on" role="radio" aria-checked="true">🚚 توصيل</button>
+        <button type="button" data-v="pickup" role="radio" aria-checked="false">🏪 استلام من المحل</button>
+      </div>
+      <div id="oAddrBox" class="addr-box">
+        <select id="oGov" aria-label="المحافظة">
+          <option value="">اختار المحافظة</option>
+        <option>الشرقية</option>
+        <option>القاهرة</option>
+        <option>الجيزة</option>
+        <option>القليوبية</option>
+        <option>الإسكندرية</option>
+        <option>الدقهلية</option>
+        <option>الغربية</option>
+        <option>المنوفية</option>
+        <option>البحيرة</option>
+        <option>كفر الشيخ</option>
+        <option>دمياط</option>
+        <option>بورسعيد</option>
+        <option>الإسماعيلية</option>
+        <option>السويس</option>
+        <option>الفيوم</option>
+        <option>بني سويف</option>
+        <option>المنيا</option>
+        <option>أسيوط</option>
+        <option>سوهاج</option>
+        <option>قنا</option>
+        <option>الأقصر</option>
+        <option>أسوان</option>
+        <option>البحر الأحمر</option>
+        <option>الوادي الجديد</option>
+        <option>مطروح</option>
+        <option>شمال سيناء</option>
+        <option>جنوب سيناء</option>
+        </select>
+        <input type="text" id="oAddr" placeholder="العنوان بالتفصيل: المنطقة والشارع ورقم العمارة" autocomplete="street-address" maxlength="200">
+      </div>
+      <p class="cart-note" id="oPickNote" hidden>📍 هتستلم من المحل في العاشر من رمضان، مجاورة 71 أمام إسكان الـ70. هنكلمك على واتساب لما طلبك يجهز.</p>
+      <h4>طريقة الدفع</h4>
+      <div class="pay-opts" id="oPay">
+        <label><input type="radio" name="oPay" value="cash" checked><span id="oCashLbl">💵 كاش عند الاستلام</span></label>
+        <label><input type="radio" name="oPay" value="instapay"><span>📲 تحويل إنستا باي</span></label>
+        <label><input type="radio" name="oPay" value="vodafone"><span>📱 تحويل فودافون كاش</span></label>
+      </div>
+      <p class="cart-note" id="oPayNote" hidden>هنبعتلك بيانات التحويل على واتساب بعد ما نأكد معاك الطلب، وبعد التحويل ابعتلنا صورة الإيصال.</p>
+      <div class="promo-row">
+        <input type="text" id="oCode" placeholder="كود خصم (لو معاك)" maxlength="20" autocomplete="off" autocapitalize="characters">
+        <button type="button" class="btn btn-ghost" id="oCodeBtn">طبّق</button>
+      </div>
+      <p class="promo-msg" id="oCodeMsg" hidden></p>
       <textarea id="oNote" rows="2" placeholder="ملاحظات (اختياري)" maxlength="300"></textarea>
-      <p class="cart-note">🎁 خصم الموقع بيتحسب على كل منتج وبيظهر في رسالة الطلب. 🚚 بنوصّل لأي مكان، وسعر التوصيل حسب المكان. وهنأكد معاك الطلب وطريقة الدفع على واتساب.</p>
-      <button type="submit" class="btn btn-gold cart-send">ابعت الطلب على واتساب 💬</button>
+      <label class="chk"><input type="checkbox" id="oSave" checked><span>احفظ بياناتي على الموبايل ده للمرة الجاية</span></label>
+      <div class="co-sum" id="coSum"></div>
+      <p class="cart-note">🚚 بنوصّل لأي مكان، وسعر التوصيل حسب المنطقة وهنقولهولك على واتساب. بطلبك إنت موافق على <a href="terms.html" target="_blank" rel="noopener">الشروط والسياسات</a> (الضمان والاستبدال).</p>
+      <button type="submit" class="btn btn-gold cart-send" id="oSend">إكمال الطلب</button>
     </form>
+    <div class="cart-done" id="cartDone" hidden></div>
   </div>
 </aside>
 
@@ -303,7 +357,7 @@
 
 <script src="js/vendor/supabase.js"></script>
 <script src="js/config.js?v=11"></script>
-<script src="js/app.js?v=24"></script>
+<script src="js/app.js?v=25"></script>
 <script src="js/chat.js?v=10"></script>
 </body>
 </html>

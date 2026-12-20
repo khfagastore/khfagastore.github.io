@@ -61,6 +61,7 @@ function renderCart() {
   const lines = cartLines();
   const box = $('#cartItems'), sum = $('#cartSum'), form = $('#cartForm');
   if (!lines.length) {
+    if (!$('#cartDone').hidden) { sum.innerHTML = ''; form.hidden = true; box.innerHTML = ''; return; }
     box.innerHTML = '<div class="cart-empty"><span>🛒</span><p>السلة فاضية</p><a href="#products" class="btn btn-ghost" data-close-cart>تسوّق الآن</a></div>';
     sum.innerHTML = ''; form.hidden = true; return;
   }
@@ -84,9 +85,10 @@ function renderCart() {
     </div>`;
   }).join('');
   sum.innerHTML = `<div class="cs-row"><span>عدد القطع</span><b>${cartCount()}</b></div>
-    <div class="cs-row cs-total"><span>الإجمالي</span><b>${total ? money(total) : '—'}</b></div>
-    ${unpriced ? `<p class="cs-hint">${unpriced === 1 ? 'منتج واحد من غير سعر، وهنقولك سعره' : unpriced + ' منتجات من غير سعر، وهنقولك أسعارهم'} على واتساب.</p>` : ''}
-    <p class="cs-hint">الإجمالي قبل خصم الموقع ومن غير التوصيل. خصم الموقع بيتحسب على كل منتج وبيظهر في رسالة الطلب على واتساب.</p>`;
+    <div class="cs-row"><span>المجموع</span><b>${total ? money(total) : '—'}</b></div>
+    ${unpriced ? `<p class="cs-hint">${unpriced === 1 ? 'منتج واحد من غير سعر، وهنقولك سعره' : unpriced + ' منتجات من غير سعر، وهنقولك أسعارهم'} على واتساب.</p>` : ''}`;
+  $('#cartDone').hidden = true;
+  refreshQuote();
 }
 function openCart() {
   renderCart();
@@ -99,23 +101,100 @@ function closeCart() {
   $('#cartDrawer').classList.remove('open'); $('#cartDrawer').setAttribute('aria-hidden', 'true');
   document.body.classList.remove('cart-open');
 }
+/* ---------- checkout: delivery/pickup, payment way, promo code, saved details ---------- */
+const PAY_TXT = { cash: 'كاش عند الاستلام', instapay: 'تحويل إنستا باي', vodafone: 'تحويل فودافون كاش' };
+let delivery = 'delivery', appliedCode = '', quote = null, quoteKey = '', quoteTimer = null;
+const cartKey = () => JSON.stringify(cartLines().map(({ id, qty }) => [id, qty])) + '|' + appliedCode;
+function refreshQuote() {
+  clearTimeout(quoteTimer);
+  const lines = cartLines();
+  if (!lines.length) { $('#coSum').innerHTML = ''; updateSendBtn(); return; }
+  const key = cartKey();
+  if (quote && quoteKey === key) { renderQuote(); return; }
+  $('#coSum').innerHTML = '<p class="cs-hint">بنحسب الخصم…</p>';
+  quoteTimer = setTimeout(async () => {
+    try {
+      const { data, error } = await db.rpc('quote_order', { p_items: lines.map(({ id, qty }) => ({ id: Number(id), qty })), p_code: appliedCode || null });
+      if (error || !data) throw error;
+      quote = data; quoteKey = key;
+    } catch (err) { quote = null; quoteKey = ''; }
+    renderQuote();
+  }, 250);
+}
+function renderQuote() {
+  const box = $('#coSum'), msg = $('#oCodeMsg');
+  if (appliedCode && quote) {
+    msg.hidden = false;
+    msg.className = 'promo-msg ' + (quote.promo_ok ? 'ok' : 'bad');
+    msg.textContent = quote.promo_ok ? `✔ الكود ${appliedCode} اتطبق` : (quote.promo_msg || 'الكود ده مش شغال');
+  } else msg.hidden = true;
+  if (!quote) { box.innerHTML = '<p class="cs-hint">خصم الموقع بيتحسب على كل منتج وهيظهر في رسالة الطلب.</p>'; updateSendBtn(); return; }
+  const row = (t, v, cls = '') => `<div class="cs-row ${cls}"><span>${t}</span><b>${v}</b></div>`;
+  box.innerHTML = (Number(quote.discount) > 0 || Number(quote.promo_discount) > 0 ? row('المجموع', money(quote.subtotal)) : '')
+    + (Number(quote.discount) > 0 ? row('خصم الموقع', '− ' + money(quote.discount), 'cs-off') : '')
+    + (Number(quote.promo_discount) > 0 ? row(`كود ${esc(appliedCode)}`, '− ' + money(quote.promo_discount), 'cs-off') : '')
+    + row('الإجمالي', Number(quote.subtotal) ? money(quote.total) : 'هيتحدد', 'cs-total')
+    + `<p class="cs-hint">${delivery === 'pickup' ? 'استلام من المحل من غير مصاريف توصيل.' : 'من غير مصاريف التوصيل.'}</p>`;
+  updateSendBtn();
+}
+function updateSendBtn() {
+  const btn = $('#oSend'); if (!btn) return;
+  const t = quote && Number(quote.subtotal) ? ` · ${money(quote.total)}` : '';
+  btn.textContent = `إكمال الطلب${t}`;
+}
+function setDelivery(v) {
+  delivery = v === 'pickup' ? 'pickup' : 'delivery';
+  $$('#oDelivery button').forEach(b => { const on = b.dataset.v === delivery; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  $('#oAddrBox').hidden = delivery === 'pickup';
+  $('#oPickNote').hidden = delivery !== 'pickup';
+  $('#oCashLbl').textContent = delivery === 'pickup' ? '💵 كاش في المحل' : '💵 كاش عند الاستلام';
+  renderQuote();
+}
+const payWay = () => ($('#oPay input:checked') || {}).value || 'cash';
+function onPayChange() { $('#oPayNote').hidden = payWay() === 'cash'; }
+function applyCode() {
+  appliedCode = $('#oCode').value.trim().toUpperCase().replace(/\s+/g, '');
+  $('#oCode').value = appliedCode;
+  if (!appliedCode) { $('#oCodeMsg').hidden = true; }
+  quote = null; refreshQuote();
+}
+function loadSaved() {
+  let c = null; try { c = JSON.parse(localStorage.getItem('kh_cust') || 'null'); } catch (e) {}
+  if (!c) return;
+  if (c.name) $('#oName').value = c.name;
+  if (c.phone) $('#oPhone').value = c.phone;
+  if (c.gov) $('#oGov').value = c.gov;
+  if (c.addr) $('#oAddr').value = c.addr;
+  if (c.pay) { const r = $(`#oPay input[value="${c.pay}"]`); if (r) r.checked = true; }
+  setDelivery(c.delivery || 'delivery'); onPayChange();
+}
+function saveCust(d) {
+  try {
+    if ($('#oSave').checked) localStorage.setItem('kh_cust', JSON.stringify(d));
+    else localStorage.removeItem('kh_cust');
+  } catch (e) {}
+}
 async function sendOrder(e) {
   e.preventDefault();
   const lines = cartLines(); if (!lines.length) return;
-  const name = $('#oName').value.trim(), phone = $('#oPhone').value.trim(), addr = $('#oAddr').value.trim(), note = $('#oNote').value.trim();
+  const name = $('#oName').value.trim(), phone = $('#oPhone').value.trim(), note = $('#oNote').value.trim();
+  const gov = $('#oGov').value, addr = $('#oAddr').value.trim(), pay = payWay();
   if (!name) return toast('اكتب اسمك الأول');
   if (phone.replace(/\D/g, '').length < 10) return toast('اكتب رقم موبايل صحيح');
-  if (!addr) return toast('اكتب العنوان');
-  const btn = $('#cartForm .cart-send');
+  if (delivery === 'delivery' && !gov) return toast('اختار المحافظة');
+  if (delivery === 'delivery' && !addr) return toast('اكتب العنوان');
+  const btn = $('#oSend');
   if (btn.disabled) return;
   /* نفتح صفحة واتساب فورًا (عشان الموبايل ميقفلهاش)، ونسجّل الطلب في لوحة التحكم في نفس الوقت */
   const w = window.open('', '_blank');
   btn.disabled = true;
-  let orderNo = null, quote = null;
+  let orderNo = null, res = null;
   try {
-    const call = db.rpc('place_order2', { p_items: lines.map(({ id, qty }) => ({ id: Number(id), qty })), p_name: name, p_phone: phone, p_address: addr, p_note: note || null, p_visitor: visitorId() });
-    const res = await Promise.race([call, new Promise(r => setTimeout(() => r({ timeout: true }), 5000))]);
-    if (res && !res.error && res.data && res.data.id) { orderNo = res.data.id; quote = res.data; }
+    const call = db.rpc('place_order3', { p_items: lines.map(({ id, qty }) => ({ id: Number(id), qty })), p_name: name, p_phone: phone,
+      p_governorate: delivery === 'delivery' ? gov : null, p_address: delivery === 'delivery' ? addr : '', p_note: note || null,
+      p_visitor: visitorId(), p_delivery: delivery, p_payment: pay, p_code: appliedCode || null });
+    const r = await Promise.race([call, new Promise(r => setTimeout(() => r({ timeout: true }), 6000))]);
+    if (r && !r.error && r.data && r.data.id) { orderNo = r.data.id; res = r.data; }
   } catch (err) {}
   btn.disabled = false;
   let total = 0;
@@ -124,17 +203,43 @@ async function sendOrder(e) {
     if (priced) total += unitPrice(p) * qty;
     return `${i + 1}. ${p.name} × ${qty}${priced ? ` = ${money(unitPrice(p) * qty)}${onOffer(p) ? ' (عرض)' : ''}` : ' (اسأل على السعر)'}`;
   });
+  const hasOff = res && (Number(res.discount) > 0 || Number(res.promo_discount) > 0);
   const msg = [`طلب جديد من موقع ${shopName()}`, ...(orderNo ? [`رقم الطلب: #${orderNo}`] : []), '', ...items, '',
-    ...(quote && Number(quote.discount) > 0
-      ? [`المجموع: ${money(quote.subtotal)}`, `خصم الموقع: − ${money(quote.discount)}`, `الإجمالي بعد الخصم: ${money(quote.total)} (من غير التوصيل)`]
-      : [total ? `الإجمالي: ${money(total)} (من غير التوصيل)` : 'الإجمالي: هيتحدد (من غير التوصيل)']),
-    ...(quote ? [] : ['طلب من الموقع: عليه خصم الموقع، بيتحسب عند تأكيد الطلب']), '',
-    `الاسم: ${name}`, `الموبايل: ${phone}`, `العنوان: ${addr}`, ...(note ? [`ملاحظات: ${note}`] : [])].join('\n');
+    ...(hasOff
+      ? [`المجموع: ${money(res.subtotal)}`,
+         ...(Number(res.discount) > 0 ? [`خصم الموقع: − ${money(res.discount)}`] : []),
+         ...(Number(res.promo_discount) > 0 ? [`كود الخصم ${res.promo_code}: − ${money(res.promo_discount)}`] : []),
+         `الإجمالي بعد الخصم: ${money(res.total)}${delivery === 'delivery' ? ' (من غير التوصيل)' : ''}`]
+      : [total ? `الإجمالي: ${money(total)}${delivery === 'delivery' ? ' (من غير التوصيل)' : ''}` : 'الإجمالي: هيتحدد']),
+    ...(res ? [] : ['طلب من الموقع: عليه خصم الموقع، بيتحسب عند تأكيد الطلب']), '',
+    `الاسم: ${name}`, `الموبايل: ${phone}`,
+    delivery === 'pickup' ? 'الاستلام: من المحل' : `التوصيل: ${gov}، ${addr}`,
+    `الدفع: ${PAY_TXT[pay]}`,
+    ...(appliedCode && !(res && res.promo_code) ? [`كود خصم: ${appliedCode}`] : []),
+    ...(note ? [`ملاحظات: ${note}`] : [])].join('\n');
   track('whatsapp', { detail: 'طلب من السلة' });
   const url = waLink(msg);
   if (w && !w.closed) { try { w.opener = null; w.location.href = url; } catch (err) { location.href = url; } }
   else location.href = url;
-  toast(orderNo ? `طلبك رقم ${orderNo} اتسجل. دوس إرسال في واتساب عشان يوصلنا` : 'افتح واتساب ودوس إرسال عشان الطلب يوصلنا');
+  saveCust({ name, phone, gov, addr, delivery, pay });
+  if (orderNo) showDone(orderNo, res, pay, url);
+  else toast('افتح واتساب ودوس إرسال عشان الطلب يوصلنا');
+}
+function showDone(no, res, pay, url) {
+  CART = {}; saveCart(); appliedCode = ''; quote = null; $('#oCode').value = ''; $('#oCodeMsg').hidden = true;
+  updateCartUI();
+  const box = $('#cartDone');
+  $('#cartForm').hidden = true; $('#cartItems').innerHTML = ''; $('#cartSum').innerHTML = '';
+  box.innerHTML = `<div class="done-ico">✓</div>
+    <h3>شكرًا يا ${esc($('#oName').value.trim().split(/\s+/)[0])}!</h3>
+    <p class="done-no">رقم طلبك: <b>#${no}</b></p>
+    <p>دوس <b>إرسال</b> في واتساب عشان الطلب يوصلنا، وهنكلمك نأكده معاك${delivery === 'delivery' ? ' ونقولك سعر التوصيل' : ''}.</p>
+    ${pay !== 'cash' ? '<p>هنبعتلك بيانات التحويل على واتساب بعد التأكيد.</p>' : ''}
+    ${res && Number(res.subtotal) ? `<p class="done-total">الإجمالي: <b>${money(res.total)}</b>${delivery === 'delivery' ? ' من غير التوصيل' : ''}</p>` : ''}
+    <a class="btn btn-gold btn-block" href="${esc(url)}" target="_blank" rel="noopener">واتساب ما اتفتحش؟ دوس هنا</a>
+    <a class="btn btn-ghost btn-block" href="#products" data-close-cart>مواصلة التسوق</a>
+    <p class="cart-note"><a href="terms.html" target="_blank" rel="noopener">الشروط والسياسات</a></p>`;
+  box.hidden = false;
 }
 
 function applySettings() {
@@ -416,6 +521,12 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (t.hasAttribute('data-close-cart')) closeCart();
   });
   $('#cartForm').addEventListener('submit', sendOrder);
+  $('#oDelivery').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) setDelivery(b.dataset.v); });
+  $('#oPay').addEventListener('change', onPayChange);
+  $('#oCodeBtn').addEventListener('click', applyCode);
+  $('#oCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCode(); } });
+  $('#cartDone').addEventListener('click', (e) => { if (e.target.closest('[data-close-cart]')) { closeCart(); $('#cartDone').hidden = true; } });
+  loadSaved();
   window.addEventListener('storage', (e) => { if (e.key === 'kh_cart') { try { CART = JSON.parse(e.newValue || '{}') || {}; } catch (x) { CART = {}; } updateCartUI(); } });
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="https://wa.me/"]'); if (!a) return;

@@ -319,6 +319,34 @@ body.cart-open{overflow:hidden}
 }
 .cart-badge[hidden],.cart-form[hidden],.cart-overlay[hidden]{display:none}
 .cart-send{border:0;cursor:pointer;font-family:inherit}
+.cart-form h4{font-size:15px;margin-top:4px}
+.cart-form select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:16px;appearance:auto}
+.cart-form select:focus{outline:none;border-color:var(--gold)}
+.addr-box{display:grid;gap:10px}
+.addr-box[hidden],.cart-done[hidden],.promo-msg[hidden],.cart-note[hidden]{display:none}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{padding:12px 8px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.seg button.on{border-color:var(--gold);background:rgba(212,175,55,.12);color:var(--gold-2)}
+.pay-opts{display:grid;gap:8px}
+.pay-opts label{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.pay-opts label:has(input:checked){border-color:var(--gold);background:rgba(212,175,55,.12)}
+.pay-opts input{width:20px;height:20px;accent-color:var(--gold);flex:none}
+.promo-row{display:grid;grid-template-columns:1fr auto;gap:8px}
+.promo-row .btn{min-height:46px;padding:0 18px;font-family:inherit;cursor:pointer}
+.promo-msg{font-size:14px;font-weight:700}
+.promo-msg.ok{color:#4ade80}.promo-msg.bad{color:#f87171}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--gold);flex:none}
+.co-sum{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.co-sum:empty{display:none}
+.cs-off b{color:#4ade80}
+.cart-note a,.cart-done a.link{color:var(--gold-2);text-decoration:underline}
+#oSend{position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 20px var(--bg)}
+.cart-done{text-align:center;display:grid;gap:12px;padding:18px 4px}
+.done-ico{width:70px;height:70px;margin:0 auto;border-radius:50%;border:3px solid #4ade80;color:#4ade80;display:grid;place-items:center;font-size:36px;font-weight:900}
+.cart-done h3{font-size:22px}
+.done-no{font-size:18px}.done-no b,.done-total b{color:var(--gold-2)}
+.cart-done p{color:var(--muted);line-height:1.7}
 
 /* ===== Grouped sections (accessories / maintenance / phones) ===== */
 .block-sub{color:var(--muted);margin:-8px 0 16px;font-size:15px}
