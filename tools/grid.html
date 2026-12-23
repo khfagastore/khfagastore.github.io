@@ -4,10 +4,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:1536px;height:992px;overflow:hidden;background:#fff;font-family:Cairo,sans-serif}
-#g{display:grid;grid-template-columns:repeat(5,307px);grid-auto-rows:330px}
-.c{position:relative;width:307px;height:330px}
-.c img,.c .d{position:absolute;left:3px;top:4px;width:300px;height:300px;object-fit:contain;background:#fff}
+html,body{width:1366px;height:992px;overflow:hidden;background:#fff;font-family:Cairo,sans-serif}
+#g{display:grid;grid-template-columns:repeat(4,341px);grid-auto-rows:330px}
+.c{position:relative;width:341px;height:330px}
+.c img,.c .d{position:absolute;left:20px;top:4px;width:300px;height:300px;object-fit:contain;background:#fff}
 .c b{position:absolute;left:0;right:0;top:306px;text-align:center;font:700 15px/22px monospace;color:#c00}
 .d{direction:rtl;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px 18px 40px;
   background:radial-gradient(circle at 50% 30%,#232a38 0%,#141924 55%,#0e1117 100%);color:#fff;text-align:center;overflow:hidden}
@@ -64,7 +64,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
   else if(mode==='real')L=L.filter(isReal);else if(mode==='design')L=L.filter(p=>!isReal(p));
   if(P.get('stock')==='1')L=L.filter(p=>p.in_stock);
   if(P.get('list')){document.body.style.cssText='width:auto;height:auto;overflow:auto';document.body.innerText=L.map(p=>p.id+' | '+toQ(p.name)).join('\n');return}
-  const page=+(P.get('page')||0);L=L.slice(page*15,page*15+15);
+  const page=+(P.get('page')||0);L=L.slice(page*12,page*12+12);
   document.getElementById('g').innerHTML=L.map(p=>{
     if(mode==='design'||P.get('as')==='design'){const nm=p.name;return `<div class="c"><div class="d"><div class="ic">${ICON[p.category_id]||'📦'}</div><div class="nm${nm.length>28?' s':''}">${esc(nm)}</div><div class="tp">${CATN[p.category_id]||''}</div><div class="br">خفاجة ستور</div></div><b>${p.id}</b></div>`}
     const q=ov[p.id]||(P.get('ar')?p.name.replace(/شعبي|كوبي|عالي|وسط/g,''):toQ(p.name));
