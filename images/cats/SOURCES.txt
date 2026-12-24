@@ -11,3 +11,9 @@ pc: unsplash JzqqSAXYBL8 Nikita
 dish: unsplash -NWGWmcEwi4 Rasta Gubaz
 other: unsplash gYZHaBjGBbc Zulfugar Karimov
 misc: unsplash t5AZ01_iYqE Deepak Rastogi
+
+Cases & screen protectors section (index.html #cases), loaded through wsrv.nl:
+rawpixel 5975268 "iPhone cases sale, mixed lot" CC0
+rawpixel 5975276 "Close-up of multiple iPhone cases" CC0
+rawpixel 11524149 "Two cell phone cases with pink patterns" CC0
+flickr 53946969030 "Spigen Pixel 9 GLAS.tR EZ Fit Screen Protector" by mah_japan, CC BY 2.0

@@ -8,4 +8,4 @@ window.KH_CONFIG = {
 };
 window.khDb = window.supabase.createClient(window.KH_CONFIG.url, window.KH_CONFIG.key);
 /* الصورة إما في مخزن Supabase، أو جوه الموقع نفسه في فولدر images/products */
-window.khImg = (path) => !path ? '' : path.startsWith('images/') ? path : `${window.KH_CONFIG.url}/storage/v1/object/public/${window.KH_CONFIG.bucket}/${encodeURI(path)}`;
+window.khImg = (path) => !path ? '' : /^https:\/\//.test(path) ? path : path.startsWith('images/') ? path : `${window.KH_CONFIG.url}/storage/v1/object/public/${window.KH_CONFIG.bucket}/${encodeURI(path)}`;

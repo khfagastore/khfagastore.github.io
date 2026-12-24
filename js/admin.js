@@ -279,7 +279,7 @@ async function onSaveProduct(e) {
     if (paths.join('|') !== before.join('|')) {
       const r = await db.from('products').update({ images: paths }).eq('id', saved.id).select().single();
       if (r.error) throw r.error; saved = r.data;
-      const gone = before.filter(x => !paths.includes(x) && !x.startsWith('images/'));
+      const gone = before.filter(x => !paths.includes(x) && !x.startsWith('images/') && !/^https:/.test(x));
       if (gone.length) await db.storage.from(BUCKET).remove(gone);
     }
     const i = PRODUCTS.findIndex(p => p.id === saved.id);
@@ -293,7 +293,7 @@ async function onDeleteProduct() {
   if (!(await askConfirm(`تمسح "${editing.name}" من الموقع خالص؟ مش هينفع ترجّعه.`))) return;
   const r = await db.from('products').delete().eq('id', editing.id);
   if (r.error) return toast(arErr(r.error));
-  const files = [editing.image_path, ...(editing.images || [])].filter(x => x && !x.startsWith('images/'));
+  const files = [editing.image_path, ...(editing.images || [])].filter(x => x && !x.startsWith('images/') && !/^https:/.test(x));
   if (files.length) await db.storage.from(BUCKET).remove(files);
   PRODUCTS = PRODUCTS.filter(p => p.id !== editing.id);
   $('#editor').hidden = true; renderProducts(); toast('اتمسح');

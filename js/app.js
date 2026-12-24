@@ -260,6 +260,7 @@ function applySettings() {
     if (safeUrl(u)) el.href = u; else if (u === '') el.hidden = true;
   });
   $$('a[href^="https://wa.me/"]').forEach(a => { if (!a.href.includes('?')) a.href = `https://wa.me/${waNumber()}`; });
+  $$('.cases-wa').forEach(a => { a.href = waLink(CASES_MSG()); });
 }
 
 const CAT_ICONS = { acc_protect: '🛡️', chargers: '🔌', cables: '🔗', audio: '🎧', watch: '⌚', car: '🚗', storage: '💾', stands: '📸', pc: '💻', dish: '📡', other: '🔋' };
@@ -333,9 +334,15 @@ function cardHtml(p) {
     </article>`;
 }
 
+const CASES_MSG = () => `أهلاً ${shopName()}، عايز جراب أو اسكرينة لموبايل: `;
+function casesHtml() {
+  const card = $('#cases .cases-card');
+  return card ? `<div class="grid-cases">${card.outerHTML}</div>` : '';
+}
 function renderProducts() {
   const list = filtered();
-  $('#productsGrid').innerHTML = list.slice(0, shown).map(cardHtml).join('') || `<p class="empty">مفيش منتج بالاسم ده، اسألنا واتساب وهنرد عليك.</p>`;
+  const top = currentCat === 'acc_protect' && !query.trim() ? casesHtml() : '';
+  $('#productsGrid').innerHTML = top + (list.slice(0, shown).map(cardHtml).join('') || (top ? '' : `<p class="empty">مفيش منتج بالاسم ده، اسألنا واتساب وهنرد عليك.</p>`));
   $('#prodCount').textContent = countLabel(list.length);
   $('#moreBtn').hidden = list.length <= shown;
 }

@@ -436,3 +436,13 @@ body.pv-open main,body.pv-open .footer,body.pv-open .rating-strip{display:none}
 .p-img.p-out img{opacity:.55;filter:grayscale(.6)}
 .out-btn{flex:1;display:flex;align-items:center;justify-content:center;padding:10px 12px;border-radius:999px;border:1px dashed #5a6070;color:#c9ccd3;font-weight:700;font-size:14px;cursor:default;text-align:center}
 .pv-actions .out-btn{flex:1}
+/* cases & screen protectors: ordered on WhatsApp */
+.cases-card{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:grid;gap:0}
+.cases-pics{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.cases-pics img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.cases-text{padding:18px;display:grid;gap:14px}
+.cases-text p{margin:0;line-height:1.8;color:var(--text)}
+.cases-wa{justify-self:start}
+.cases-credit{font-size:11px;color:var(--muted,#8a90a0)}
+.grid-cases{grid-column:1/-1}
+@media (max-width:640px){.cases-pics{grid-template-columns:repeat(2,1fr)}.cases-wa{justify-self:stretch;text-align:center}}
