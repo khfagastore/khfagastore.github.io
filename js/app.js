@@ -315,7 +315,7 @@ function cardHtml(p) {
   return `
     <article class="product">
       <a class="p-img${p.image_path ? ' p-photo' : ' p-wait'}${out ? ' p-out' : ''}" href="#p-${p.id}" aria-label="${esc(p.name)}">${out ? `<span class="p-badge p-badge-out">${OUT_TXT}</span>` : offer ? '<span class="p-badge">عرض</span>' : ''}${p.image_path
-        ? `<img src="${esc(window.khImg(p.image_path))}" alt="${esc(p.name)}" loading="lazy">`
+        ? `<img src="${esc(window.khImg(p.image_path, 600))}" alt="${esc(p.name)}" loading="lazy" onerror="this.onerror=null;this.src='images/products/${p.id}.jpg'">`
         : `<img src="images/logo.jpg" alt="" loading="lazy"><span class="p-img-note">الصورة قريب</span>`}</a>
       <div class="p-body">
         <h3 class="p-name"><a href="#p-${p.id}">${esc(p.name)}</a></h3>
@@ -360,7 +360,7 @@ function showProduct(id) {
   const view = $('#productView');
   if (!p) { if (PRODUCTS.length) { view.innerHTML = `<div class="container pv-missing"><p>المنتج ده مش موجود دلوقتي.</p><a class="btn btn-gold" href="#products">شوف كل المنتجات</a></div>`; } }
   else {
-    const pics = [p.image_path, ...(p.images || [])].filter(Boolean).map(window.khImg);
+    const pics = [p.image_path, ...(p.images || [])].filter(Boolean).map(x => window.khImg(x, 1000));
     const cat = CATS.find(c => c.id === p.category_id);
     const specs = (p.specs || '').split('\n').map(x => x.trim()).filter(Boolean);
     const hasPrice = showPrices() && p.price != null;
@@ -372,7 +372,7 @@ function showProduct(id) {
       <div class="pv-grid">
         <div class="pv-gallery">
           <div class="pv-main${pics.length ? '' : ' p-wait'}">${isOut(p) ? `<span class="p-badge p-badge-out">${OUT_TXT}</span>` : onOffer(p) && hasPrice ? '<span class="p-badge">عرض</span>' : ''}
-            ${pics.length ? `<img id="pvMain" src="${esc(pics[0])}" alt="${esc(p.name)}">` : '<img src="images/logo.jpg" alt=""><span class="p-img-note">الصورة قريب</span>'}</div>
+            ${pics.length ? `<img id="pvMain" src="${esc(pics[0])}" alt="${esc(p.name)}" onerror="this.onerror=null;this.src='images/products/${p.id}.jpg'">` : '<img src="images/logo.jpg" alt=""><span class="p-img-note">الصورة قريب</span>'}</div>
           ${pics.length > 1 ? `<div class="pv-thumbs">${pics.map((u, i) => `<button type="button" class="${i ? '' : 'active'}" data-pic="${esc(u)}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
         </div>
         <div class="pv-info">
