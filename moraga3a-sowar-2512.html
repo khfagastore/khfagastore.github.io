@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>مراجعة صور المنتجات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1115);--ink:light-dark(#14161a,#eef0f3);--mute:light-dark(#5b616b,#a5acb6);--card:light-dark(#f4f5f7,#1a1d23);--acc:#e3262f;--line:light-dark(#e3e5e9,#2a2e36)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Cairo,system-ui,sans-serif}
+header{background:var(--acc);color:#fff;padding:22px 16px 18px}
+header h1{margin:0 0 6px;font-size:28px;line-height:1.2;font-weight:800}
+header p{margin:0;font-size:15px;opacity:.95;max-width:62ch}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:8px;overflow-x:auto;padding:10px 12px}
+nav a{flex:none;text-decoration:none;color:var(--ink);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px}
+main{max-width:1240px;margin:0 auto;padding:8px 12px 60px}
+section{scroll-margin-top:60px}
+h2{font-size:22px;margin:28px 0 4px}
+.note{color:var(--mute);margin:0 0 10px;font-size:15px}
+h3{font-size:16px;margin:18px 0 8px;color:var(--mute);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.c{background:var(--card);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.ph{aspect-ratio:1;background:#fff;display:flex;align-items:center;justify-content:center}
+.ph img{width:100%;height:100%;object-fit:contain}
+.ph .none{color:#888;font-size:14px;padding:10px;text-align:center}
+.t{padding:8px 10px 10px}
+.n{display:inline-block;background:var(--acc);color:#fff;border-radius:8px;padding:0 8px;font-weight:800;font-size:18px;margin-bottom:4px}
+.nm{font-size:14px;line-height:1.4;font-weight:600}
+.how{background:var(--card);border-radius:14px;padding:12px 14px;margin:14px 0;font-size:15px}
+</style>
+</head>
+<body>
+<header>
+<h1>صور المنتجات اللي محتاجة رأيك</h1>
+<p>كل كارت عليه رقم المنتج في القايمة. ابعتلي في الشات الأرقام، زي: «تمام: 17، 22 / لأ: 31». مفيش ولا صورة من دول نزلت على الموقع لسه.</p>
+</header>
+<nav id="nav"></nav>
+<main id="main"><p class="note">بيحمّل الصور...</p></main>
+<script>
+{
+const S=[
+ ['L','ماركات محلية','ملقتش صورة الماركة المحلية نفسها، فدي صورة لنفس النوع والمقاس.'],
+ ['K','منتجات كوبي','دي صورة شكل المنتج الأصلي اللي الكوبي بيقلده.'],
+ ['C','محتاج تأكيدك','دي أقرب صورة طلعت في البحث، هي المقصودة؟'],
+ ['M','محتاج الموديل أو المقاس','الماركة معروفة بس الموديل أو المقاس مش مكتوب. دي أقرب صورة، ولو غلط قولّي الموديل.']
+];
+const CAT=[[1,42,'شواحن'],[43,91,'كابلات'],[92,121,'سماعات وسبيكرات'],[122,208,'كمبيوتر'],[209,225,'ميموري وفلاشات'],[226,241,'ساعات وأستراب'],[242,244,'إكسسوارات السيارات'],[245,260,'ستاندات وتصوير'],[261,277,'دش وريسيفر'],[278,281,'حماية الكاميرا'],[282,282,'بطاريات موبايل'],[283,301,'منتجات متنوعة']];
+const cat=i=>CAT.find(([a,b])=>i>=a&&i<=b)[2];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const px=u=>'https://i0.wp.com/'+u.replace(/^https?:\/\//,'').split('?')[0]+'?ssl=1&w=500';
+fetch('moraga3a-sowar-2512.json?v=1').then(r=>r.json()).then(D=>{
+ const nav=document.getElementById('nav'),main=document.getElementById('main');
+ nav.innerHTML=S.map(([k,t])=>`<a href="#s${k}">${t} (${D.filter(x=>x[2]===k).length})</a>`).join('');
+ main.innerHTML='<div class="how">الرد بالأرقام بس. اللي تقول عليه «تمام» هنزله، واللي تقول «لأ» هدورله تاني أو هتصوره انت.</div>'+S.map(([k,t,n])=>{
+  const it=D.filter(x=>x[2]===k);const cats=[...new Set(it.map(x=>cat(x[0])))];
+  return `<section id="s${k}"><h2>${t} (${it.length})</h2><p class="note">${n}</p>`+cats.map(c=>`<h3>${c}</h3><div class="grid">`+it.filter(x=>cat(x[0])===c).map(([i,nm,,u])=>`<div class="c"><div class="ph">${u?`<img loading="lazy" alt="" src="${esc(px(u))}" data-o="${esc(u)}">`:'<div class="none">ملقتش صورة</div>'}</div><div class="t"><span class="n">${i}</span><div class="nm">${esc(nm)}</div></div></div>`).join('')+'</div>').join('')+'</section>';
+ }).join('');
+ main.querySelectorAll('img').forEach(im=>im.addEventListener('error',()=>{if(im.dataset.o&&im.src!==im.dataset.o){im.src=im.dataset.o}else{im.replaceWith(Object.assign(document.createElement('div'),{className:'none',textContent:'الصورة مش بتفتح'}))}}));
+}).catch(()=>{document.getElementById('main').innerHTML='<p class="note">حصلت مشكلة في التحميل، جرب تفتح الصفحة تاني.</p>'});
+}
+</script>
+</body>
+</html>
