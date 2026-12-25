@@ -52,7 +52,7 @@ const CAT=[[1,42,'شواحن'],[43,91,'كابلات'],[92,121,'سماعات وس
 const cat=i=>CAT.find(([a,b])=>i>=a&&i<=b)[2];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const px=u=>'https://i0.wp.com/'+u.replace(/^https?:\/\//,'').split('?')[0]+'?ssl=1&w=500';
-fetch('moraga3a-sowar-2512.json?v=3').then(r=>r.json()).then(D=>{
+fetch('moraga3a-sowar-2512.json?v=4').then(r=>r.json()).then(D=>{
  const nav=document.getElementById('nav'),main=document.getElementById('main');
  nav.innerHTML=S.map(([k,t])=>`<a href="#s${k}">${t} (${D.filter(x=>x[2]===k).length})</a>`).join('');
  main.innerHTML='<div class="how">الرد بالأرقام بس. اللي تقول عليه «تمام» هنزله، واللي تقول «لأ» هدورله تاني أو هتصوره انت.</div>'+S.map(([k,t,n])=>{
