@@ -438,13 +438,13 @@ body.pv-open main,body.pv-open .footer,body.pv-open .rating-strip{display:none}
 .pv-actions .out-btn{flex:1}
 /* cases & screen protectors: ordered on WhatsApp */
 .cases-card{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:grid;gap:0}
-.cases-pics{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-.cases-pics img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.cases-pics{display:flex;gap:4px;background:#0e1015}
+.cases-pics img{flex:var(--r) 1 0;width:0;min-width:0;height:auto;aspect-ratio:var(--r);object-fit:contain;display:block}
 .cases-text{padding:18px;display:grid;gap:14px}
 .cases-text p{margin:0;line-height:1.8;color:var(--text)}
 .cases-wa{justify-self:start}
 .cases-credit{font-size:11px;color:var(--muted,#8a90a0)}
 .grid-cases{grid-column:1/-1}
-@media (max-width:640px){.cases-pics{grid-template-columns:repeat(2,1fr)}.cases-wa{justify-self:stretch;text-align:center}}
+@media (max-width:640px){.cases-pics{display:grid;grid-template-columns:repeat(2,1fr)}.cases-pics img{width:100%;flex:none}.cases-pics img.c-wide{grid-column:1/-1}.cases-pics img.c-fit{aspect-ratio:3/2}.cases-wa{justify-self:stretch;text-align:center}}
 /* الصورة تبان كاملة جوه المربع مهما كان طولها أو عرضها (ما تتقصش) */
 .p-img.p-photo img,.pv-main:not(.p-wait) img{position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center}
