@@ -481,6 +481,7 @@ function toast(msg) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  if (/[?&]logo=1/.test(location.search)) document.body.classList.add('kh-logo');
   $('#year').textContent = new Date().getFullYear();
   $('#filters').addEventListener('click', (e) => {
     const b = e.target.closest('.filter-btn'); if (!b) return;
