@@ -4,5 +4,5 @@
 <script>
 (async()=>{const p=new URLSearchParams(location.search);const from=+(p.get('from')||0),to=+(p.get('to')||9999);
 const {data}=await khDb.from('products').select('id,image_path').eq('visible',true).like('image_path','http%').order('id');
-const g=document.getElementById('g');data.filter(r=>r.id>=from&&r.id<=to).forEach(r=>{const d=document.createElement('div');d.className='c';d.innerHTML='<div class="n">'+r.id+'</div><img loading="eager" src="'+khImg(r.image_path,400)+'">';g.appendChild(d)});document.title='n'+data.length;})();
+const ids=(p.get('ids')||'').split(',').filter(Boolean).map(Number);const mode=p.get('mode')||'';const g=document.getElementById('g');data.filter(r=>ids.length?ids.includes(r.id):(r.id>=from&&r.id<=to)).forEach(r=>{const d=document.createElement('div');d.className='c';d.innerHTML='<div class="n">'+r.id+'</div><img loading="eager" src="'+khImg(r.image_path,400)+'">';g.appendChild(d)});document.title='n'+data.length;})();
 </script></body></html>
