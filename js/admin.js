@@ -409,6 +409,8 @@ function renderStats() {
     return `<div class="day"><small>${escS(lbl)}</small><div class="dbars">${bar('lg-v', d.visitors)}${bar('lg-w', d.whatsapp || 0)}${bar('lg-o', d.orders || 0)}</div></div>`;
   }).join('');
   const li = (arr, key) => arr.length ? arr.map(x => `<li><span>${escS(x[key])}</span><b>${num(x.n)}</b></li>`).join('') : '<li class="none">لسه مفيش</li>';
+  const srcs = p.sources || [];
+  $('#stSources').innerHTML = srcs.length ? srcs.map(x => `<li><span>${escS(x.src)}</span><b>${num(x.visits)} زيارة · ${num(x.whatsapp)} واتساب</b></li>`).join('') : '<li class="none">لسه مفيش</li>';
   $('#stProducts').innerHTML = li(STATS.top_products || [], 'name');
   $('#stOrdered').innerHTML = li(STATS.top_ordered || [], 'name');
   $('#stNoHits').innerHTML = li(STATS.no_result_searches || [], 'q');

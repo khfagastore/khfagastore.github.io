@@ -446,10 +446,28 @@ function visitorId() {
   if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)).slice(0, 36); localStorage.setItem('kh_vid', v); }
   return v;
 }
+/* where this visit came from (first page of the session; no personal data) */
+function visitSource() {
+  try { const s = sessionStorage.getItem('kh_src'); if (s) return JSON.parse(s); } catch (e) {}
+  const q = new URLSearchParams(location.search), cut = (v, n) => (v || '').trim().slice(0, n) || null;
+  let ref = null;
+  try { if (document.referrer) { const h = new URL(document.referrer).hostname.toLowerCase(); if (h && h !== location.hostname) ref = h.slice(0, 200); } } catch (e) {}
+  const ua = navigator.userAgent || '';
+  const app = /Instagram/i.test(ua) ? 'instagram' : /FBAN|FBAV|FB_IAB|FBIOS/i.test(ua) ? 'facebook'
+    : /musical_ly|BytedanceWebview|TikTok/i.test(ua) ? 'tiktok' : null;
+  const src = {
+    ref_host: ref, utm_source: cut(q.get('utm_source'), 60), utm_medium: cut(q.get('utm_medium'), 60),
+    utm_campaign: cut(q.get('utm_campaign'), 100),
+    click_id: q.has('fbclid') ? 'fbclid' : q.has('gclid') ? 'gclid' : q.has('ttclid') ? 'ttclid' : null,
+    in_app: app, landing: cut(location.pathname + location.hash, 200) || '/'
+  };
+  try { sessionStorage.setItem('kh_src', JSON.stringify(src)); } catch (e) {}
+  return src;
+}
 function track(kind, extra = {}) {
   try {
     if (isOwner()) return;
-    db.from('site_events').insert({ kind, visitor: visitorId(), ...extra }).then(() => {}, () => {});
+    db.from('site_events').insert({ kind, visitor: visitorId(), ...visitSource(), ...extra }).then(() => {}, () => {});
   } catch (e) {}
 }
 let searchTimer, lastSearch = '';
@@ -541,6 +559,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const pid = Number(a.dataset.pid);
     track('whatsapp', pid ? { product_id: pid } : {});
   });
+  visitSource();
   try { if (!sessionStorage.getItem('kh_seen')) { sessionStorage.setItem('kh_seen', '1'); track('visit'); } } catch (e) {}
   load();
 });
