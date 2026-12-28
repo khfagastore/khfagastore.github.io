@@ -3,6 +3,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/config.js"></script></head><body><div class="g" id="g"></div>
 <script>
 (async()=>{const p=new URLSearchParams(location.search);if(p.get('cols'))document.getElementById('g').style.gridTemplateColumns='repeat('+p.get('cols')+',1fr)';const from=+(p.get('from')||0),to=+(p.get('to')||9999);
-const {data}=await khDb.from('products').select('id,image_path').eq('visible',true).like('image_path','http%').order('id');
+const {data}=await khDb.from('products').select('id,image_path').eq('visible',true).or('image_path.like.http%,image_path.like.web/%').order('id');
 const ids=(p.get('ids')||'').split(',').filter(Boolean).map(Number);const mode=p.get('mode')||'';const g=document.getElementById('g');data.filter(r=>ids.length?ids.includes(r.id):(r.id>=from&&r.id<=to)).forEach(r=>{const d=document.createElement('div');d.className='c';const w='https://wsrv.nl/?url='+encodeURIComponent(r.image_path.replace(/^https?:\/\//,''))+'&w=400';d.innerHTML='<div class="n">'+r.id+'</div>'+(mode==='x'?'<img style="width:49%;display:inline-block" referrerpolicy="no-referrer" src="'+r.image_path+'"><img style="width:49%;display:inline-block" src="'+w+'">':'<img loading="eager" src="'+khImg(r.image_path,400)+'">');g.appendChild(d)});document.title='n'+data.length;})();
 </script></body></html>
