@@ -209,8 +209,8 @@ function costHint() {
   const cost = $('#pCost').value.trim(), unit = unitNow();
   const el = $('#pCostHint');
   if (cost === '' || !$('#pPrice').value.trim()) { el.textContent = 'من غير سعر الشراء، مفيش خصم موقع على المنتج ده.'; return; }
-  const d = Math.floor(0.3 * Math.max(unit - Number(cost), 0));
-  el.textContent = `خصم الموقع (30% من المكسب): ${d.toLocaleString('ar-EG')} ج.م، والزبون يدفع ${(unit - d).toLocaleString('ar-EG')} ج.م.`;
+  const d = Math.floor(0.4 * Math.max(unit - Number(cost), 0));
+  el.textContent = `خصم الموقع (40% من المكسب): ${d.toLocaleString('ar-EG')} ج.م، والزبون يدفع ${(unit - d).toLocaleString('ar-EG')} ج.م.`;
 }
 async function saveCost(id) {
   const raw = $('#pCost').value.trim();
@@ -605,7 +605,7 @@ function orderHtml(o) {
     <ul class="oitems">${items}</ul>
     <div class="osum">
       ${hasOff(o) ? `<p><span>المجموع</span><b>${money(o.subtotal)}</b></p>` : ''}
-      ${Number(o.discount) > 0 ? `<p class="ooff"><span>خصم الموقع (30% من المكسب)</span><b>− ${money(o.discount)}</b></p>` : ''}
+      ${Number(o.discount) > 0 ? `<p class="ooff"><span>خصم الموقع (40% من المكسب)</span><b>− ${money(o.discount)}</b></p>` : ''}
       ${Number(o.promo_discount) > 0 ? `<p class="ooff"><span>كود الخصم ${escS(o.promo_code)}</span><b>− ${money(o.promo_discount)}</b></p>` : ''}
       <p class="otot"><span>${hasOff(o) ? 'الإجمالي بعد الخصم' : 'الإجمالي'}</span><b>${Number(o.subtotal) ? money(o.total) : 'هيتحدد'}</b></p>
       ${Number(o.subtotal) && !(Number(o.discount) > 0) ? '<p class="ohint">مفيش خصم موقع على الطلب ده: المنتجات ملهاش سعر شراء متسجل، أو مفيهاش مكسب.</p>' : ''}
